@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>Поиск на странице</title><link rel="stylesheet" href="tools.css"><link rel="stylesheet" href="find.css"></head>
+<body><div class="bar">
+  <input id="q" type="text" placeholder="Найти на странице" aria-label="Найти на странице" spellcheck="false" autocomplete="off">
+  <span id="cnt" class="hint"></span>
+  <button id="prev" class="icon" type="button" title="Назад (Shift+Enter)" aria-label="Предыдущее"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button id="next" class="icon" type="button" title="Дальше (Enter)" aria-label="Следующее"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button id="close" class="icon" type="button" title="Закрыть (Esc)" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div><script src="find.js"></script></body></html>

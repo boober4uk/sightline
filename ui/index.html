@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+<title>Sightline</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="tabstrip">
+    <div id="tabs"></div>
+    <button id="newtab" title="Новая вкладка (Ctrl/Cmd+T)" aria-label="Новая вкладка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div id="toolbar">
+    <button id="back" title="Назад" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg></button>
+    <button id="forward" title="Вперёд" aria-label="Вперёд"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 5 7 7-7 7M4 12h16"/></svg></button>
+    <button id="reload" title="Обновить" aria-label="Обновить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5m5 0a8 8 0 1 0 .1 5"/></svg></button>
+    <span id="envchip" hidden></span><span id="devchip" hidden>DEV</span>
+    <input id="address" type="text" placeholder="Введите адрес или запрос" spellcheck="false" autocomplete="off">
+    <button id="demobtn" title="Режим демонстрации (Ctrl/Cmd+Shift+D)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>Демо</span></button>
+    <button id="settingsbtn" title="Настройки" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8m4 0h4M4 17h4m4 0h8"/><circle cx="14" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+    <button id="panelbtn" title="Что делает страница" aria-label="Что делает страница" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4.5 12 2.5-6H21"/></svg></button>
+  </div>
+  <aside id="panel" hidden>
+    <h2>Что делает страница</h2>
+    <p id="summary" class="muted">Нет данных</p>
+    <ul id="list"></ul>
+    <p class="note">Сторонними считаются домены, у которых другой сайт верхнего уровня. Определение упрощённое.</p>
+  </aside>
+  <div id="privacy-screen" hidden role="status">
+    <div><b>Страница скрыта</b><p>Эта вкладка скрыта в режиме демонстрации.</p></div>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>

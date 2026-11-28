@@ -1,0 +1,2 @@
+.bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; height: 46px; }
+#cnt { min-width: 64px; text-align: right; }

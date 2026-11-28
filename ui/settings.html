@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:">
+<title>Настройки</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><i></i>Sightline</div>
+    <nav id="nav" aria-label="Разделы настроек"></nav>
+  </aside>
+  <main id="app" aria-busy="true"></main>
+</div>
+<div class="savebar" id="savebar" hidden>
+  <span id="msg" role="status"></span>
+  <button id="save" class="primary" type="button" disabled>Сохранить</button>
+</div>
+<script src="settings.js"></script>
+</body>
+</html>

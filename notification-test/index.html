@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тест уведомлений — Sightline</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <p class="eyebrow">SIGHTLINE / DIAGNOSTICS</p>
+    <h1>Проверка уведомлений</h1>
+    <p class="intro">Запускайте проверки кнопками. Страница не отправляет сообщения в Telegram, Discord или другие сервисы.</p>
+
+    <section class="status" aria-live="polite">
+      <p>Разрешение: <strong id="permission">проверка…</strong></p>
+      <p>Контекст: <strong id="context">проверка…</strong></p>
+      <p>Service worker: <strong id="worker">проверка…</strong></p>
+      <p>Web Push: <strong id="push">проверка…</strong></p>
+    </section>
+
+    <section class="actions">
+      <button id="request">Запросить разрешение</button>
+      <button id="page" disabled>Обычное уведомление</button>
+      <button id="worker-notification" disabled>Уведомление из service worker</button>
+    </section>
+
+    <p id="message" role="status">Каждое уведомление отправляется только после нажатия кнопки.</p>
+
+    <aside>
+      <h2>Если разрешение отклонено</h2>
+      <ol>
+        <li>Нажмите значок разрешений рядом с адресной строкой Sightline.</li>
+        <li>Для этого сайта выберите «Уведомления → Разрешить».</li>
+        <li>Обновите страницу и повторите тест.</li>
+      </ol>
+      <p>Telegram Web и Discord Web тоже требуют отдельного разрешения на их доменах. Сайт не может создать настоящие входящие сообщения: для Web Push нужны подписка и сервер отправки. Работа системных баннеров и звука также зависит от настроек Windows.</p>
+    </aside>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+  <title>Обновление Sightline</title>
+  <link rel="stylesheet" href="update.css">
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">SIGHTLINE</p>
+        <h1>Обновление браузера</h1>
+      </div>
+    </header>
+
+    <section class="versions" aria-label="Версии">
+      <div><span>Установлена</span><strong id="current-version">—</strong></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div><span>Новая версия</span><strong id="new-version">проверка…</strong></div>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite">Проверяем состояние обновления…</p>
+    <div id="progress-wrap" class="progress-wrap" hidden>
+      <div class="progress-track"><div id="progress-bar"></div></div>
+      <span id="progress-label">0%</span>
+    </div>
+
+    <section class="notes">
+      <h2 id="release-title">Что нового</h2>
+      <p id="release-date" class="muted"></p>
+      <div id="release-notes" class="release-notes">Заметки к версии появятся здесь.</div>
+    </section>
+
+    <p id="error" class="error" hidden></p>
+    <footer>
+      <button id="later" class="ghost" type="button">Позже</button>
+      <button id="download" class="primary" type="button" hidden>Скачать обновление</button>
+      <button id="install" class="primary" type="button" hidden>Перезапустить и установить</button>
+    </footer>
+  </main>
+  <script src="update.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+:root { --accent: #ff7a1a; --line: #222; --dim: #7a7a7a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #000; color: #e8e8e8; overflow: hidden;
+  font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; font-size: 13px; }
+
+#tabstrip { height: 36px; display: flex; align-items: flex-end; gap: 4px; padding: 6px 8px 0; background: #050505; }
+#tabs { display: flex; gap: 4px; min-width: 0; flex: 0 1 auto; }
+.tab { display: flex; align-items: center; gap: 8px; max-width: 200px; min-width: 90px; height: 30px;
+  padding: 0 10px; border: 1px solid var(--line); border-bottom: none; border-radius: 8px 8px 0 0;
+  background: #0a0a0a; color: var(--dim); cursor: default; }
+.tab.active { background: #000; color: #e8e8e8; border-color: #333; }
+.tab .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .close { background: none; border: none; color: inherit; cursor: pointer; font: inherit; }
+.tab .close { width: 16px; height: 16px; position: relative; }
+.tab .close::before, .tab .close::after { content: ""; width: 10px; height: 1px; background: currentColor; position: absolute; left: 3px; top: 7px; transform: rotate(45deg); }
+.tab .close::after { transform: rotate(-45deg); }
+.tab .close:hover { color: var(--accent); }
+.tab.loading .title::before { content: "· "; color: var(--accent); }
+#newtab { width: 28px; height: 28px; background: none; border: none; color: var(--dim); cursor: pointer; font-size: 18px; }
+#newtab:hover { color: var(--accent); }
+
+#toolbar { height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--line); background: #000; }
+#toolbar button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: none; color: #bbb; cursor: pointer; font-size: 15px; }
+#toolbar button, #newtab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; }
+button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#toolbar button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+#toolbar button:disabled { color: #333; cursor: default; }
+#address { flex: 1; height: 34px; padding: 0 16px; border-radius: 999px; border: 1px solid #2a2a2a; background: #050505; color: #e8e8e8; font: inherit; outline: none; }
+#address:focus { border-color: var(--accent); }
+
+#panel { position: fixed; top: 88px; right: 0; bottom: 0; width: 340px; padding: 16px; border-left: 1px solid var(--line); background: #040404; overflow-y: auto; }
+#panel[hidden] { display: none; }
+#panel h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.muted { color: var(--dim); margin-bottom: 12px; }
+#list { list-style: none; }
+#list li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #111; }
+#list .host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list li.third .host { color: var(--accent); }
+#list .count { color: var(--dim); }
+.note { margin-top: 14px; font-size: 11px; color: #444; line-height: 1.5; }
+
+#envchip, #devchip { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: bold; letter-spacing: .1em; color: #fff; white-space: nowrap; }
+#devchip { background: #333; border: 1px solid var(--accent); color: var(--accent); }
+#toolbar #demobtn { width: auto; padding: 0 10px; font: inherit; border-color: #302b27; }
+#toolbar #demobtn[aria-pressed=true], #toolbar #panelbtn[aria-pressed=true] { color: #ffc49a; background: #20120a; border-color: #87421a; }
+#privacy-screen { position: fixed; inset: 88px 0 0; display: grid; place-items: center; text-align: center; background: #0e0c0b; color: #eddfd3; padding: 24px; }
+#privacy-screen[hidden] { display: none; }
+#privacy-screen b { font-size: 20px; }
+#privacy-screen p { margin-top: 8px; color: #b4a396; }

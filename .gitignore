@@ -1,0 +1,29 @@
+# Dependencies and generated builds
+/node_modules/
+/dist/
+/out/
+
+# Local browser profile data (normally stored outside the repository)
+/sightline-data.json
+/site-permissions.json
+/session-tabs.json
+/library.json
+/downloads-settings.json
+/censor-settings.json
+
+# Local credentials and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+
+# Local-only launchers and backups
+/Sightline.lnk
+/Sightline.vbs
+/start.bat
+/noproxy.ps1
+*.bak
+*.tmp
+*.log
