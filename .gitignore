@@ -24,6 +24,13 @@
 /Sightline.vbs
 /start.bat
 /noproxy.ps1
+/FEATURES-0.4.txt
+/PATCH-pagePreload.txt
+/apply-censor.js
+/apply-features.js
+/apply-patches.js
+/update-censor.js
+/patches/
 *.bak
 *.tmp
 *.log
