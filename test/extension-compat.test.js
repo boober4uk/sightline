@@ -1,0 +1,18 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {hostAllowed,cookieAllowed,proxyConfig,createCompat}=require('../extension-compat');
+const id='a'.repeat(32),origin='chrome-extension://'+id+'/popup.html';
+const manifest={permissions:['cookies','browsingData','proxy','sidePanel'],host_permissions:['https://*.example.test/*']};
+const fixture=()=>{
+ const calls=[],rows=[{name:'ordinary',value:'test',domain:'example.test',secure:true},{name:'protected',value:'test',domain:'example.test',httpOnly:true,secure:true},{name:'foreign',value:'test',domain:'outside.test',secure:true}];
+ const make=()=>({cookies:{get:async()=>rows,set:async x=>calls.push(x),remove:async()=>{},on(){}},clearStorageData:async x=>calls.push(x),setProxy:async x=>calls.push(x),closeAllConnections:async()=>{}});
+ const a=make(),b=make(),grants=new Set(['A: cookies','A: browsingData','A: proxy']);
+ const compat=createCompat({identity:(_s,r)=>r===id?{recordId:'record',manifest,enabled:true}:null,grant:(_id,p,g)=>grants.has(p+': '+g),restoreConnection:async()=>calls.push('restore'),manualProxy:()=>false,sidePanel:async()=>null});
+ compat.attach(a,'A');compat.attach(b,'B');return {a,b,calls,compat,grants};
+};
+test('host permissions check scheme and domain boundary',()=>{assert.equal(hostAllowed(manifest,'https://sub.example.test/'),true);assert.equal(hostAllowed(manifest,'https://badexample.test/'),false);assert.equal(hostAllowed(manifest,'http://example.test/'),false);assert.equal(hostAllowed(manifest,'file:///test'),false)});
+test('HttpOnly and unrelated cookies excluded',async()=>{const {a,compat}=fixture();assert.equal(cookieAllowed(manifest,{domain:'example.test',httpOnly:true}),false);assert.deepEqual((await compat.call(a,origin,'cookies','getAll',[{}])).map(c=>c.name),['ordinary'])});
+test('reject website callers and grants from another profile',async()=>{const {a,b,compat}=fixture();await assert.rejects(compat.call(a,'https://example.test/','cookies','getAll',[{}]));await assert.rejects(compat.call(b,origin,'cookies','getAll',[{}]));await assert.rejects(compat.call(a,'chrome-extension://'+'b'.repeat(32)+'/','cookies','getAll',[{}]))});
+test('reject cookie writes to undeclared domains and HttpOnly',async()=>{const {a,compat,calls}=fixture();await assert.rejects(compat.call(a,origin,'cookies','set',[{url:'https://outside.test',name:'x',value:'x'}]));await assert.rejects(compat.call(a,origin,'cookies','set',[{url:'https://example.test',name:'protected',value:'x',httpOnly:true}]));assert.equal(calls.length,0)});
+test('browsingData requires scoped supported storage types',async()=>{const {a,compat,calls}=fixture();await assert.rejects(compat.call(a,origin,'browsingData','remove',[{}, {localStorage:true}]));await assert.rejects(compat.call(a,origin,'browsingData','remove',[{origins:['https://example.test']},{cookies:true}]));await compat.call(a,origin,'browsingData','remove',[{origins:['https://example.test']},{localStorage:true}]);assert.deepEqual(calls,[{origin:'https://example.test',storages:['localstorage']}])});
+test('proxy rejects PAC and invalid endpoints, restores on revoke',async()=>{const {a,b,compat,calls,grants}=fixture();assert.throws(()=>proxyConfig({mode:'pac_script'}));assert.throws(()=>proxyConfig({mode:'fixed_servers',rules:{singleProxy:{host:'user@host',port:80}}}));await compat.call(a,origin,'proxy','set',[{value:{mode:'fixed_servers',rules:{singleProxy:{host:'127.0.0.1',port:12345}}}}]);assert.equal(calls[0].proxyRules,'http://127.0.0.1:12345');await assert.rejects(compat.call(b,origin,'proxy','get',[{}]));grants.delete('A: proxy');await compat.restoreProxy(a,'record');assert.equal(calls.at(-1),'restore')});

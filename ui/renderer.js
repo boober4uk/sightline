@@ -193,6 +193,7 @@ api.on('state', s => {
   backBtn.disabled = !s.canBack;
   fwdBtn.disabled = !s.canForward;
   panel.hidden = !s.panelOpen;
+  document.getElementById('ext-panel-close').hidden=!s.extensionPanel;renderPinnedExtensions(s.pinnedExtensions||[]);
   demoBtn.setAttribute('aria-pressed', String(s.presentation));
   demoBtn.dataset.private = String(s.captureProtected);
   demoBtn.querySelector('span').textContent = s.captureProtected ? 'Приватно' : 'Демо';
@@ -331,3 +332,14 @@ for (const el of [tabsEl, bookmarkBar]) el.addEventListener('wheel', e => {
     e.preventDefault(); el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 20 : 1);
   }
 }, { passive: false });
+
+let pinnedKey='';
+function renderPinnedExtensions(items){
+  const key=JSON.stringify(items);if(key===pinnedKey)return;pinnedKey=key;
+  document.getElementById('pinned-extensions').replaceChildren(...items.map(item=>{
+    const button=document.createElement('button');button.type='button';button.title=item.name;button.setAttribute('aria-label',item.name);
+    if(item.icon){const img=document.createElement('img');img.src=item.icon;img.alt='';button.append(img)}else button.textContent='◇';
+    button.onclick=()=>{const r=button.getBoundingClientRect();api.send('ext:toolbar-open',item.id,{right:r.right,bottom:r.bottom})};return button;
+  }));
+}
+document.getElementById('ext-panel-close').onclick=()=>api.send('ext:panel-close');

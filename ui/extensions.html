@@ -13,12 +13,12 @@
     <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.2 4.5a3.2 3.2 0 1 1 6.4 0v2.2h2.1a2.8 2.8 0 1 1 0 5.6h-2.1v2.1a2.8 2.8 0 1 1-5.6 0v-2.1H6.8a2.8 2.8 0 1 1 0-5.6H9V4.5Z"/></svg></div>
     <div class="brand-copy"><b>Sightline</b><span>Центр расширений</span></div>
     <span class="top-spacer"></span>
-    <span class="local-badge"><i></i>Локальное управление</span>
+
   </header>
   <main>
     <section class="intro">
       <div>
-        <p class="eyebrow">ПЕРСОНАЛИЗАЦИЯ БРАУЗЕРА</p>
+        
         <h1>Расширения</h1>
         <p class="subtitle">Устанавливайте дополнения из Chrome Web Store, по прямой ссылке или с компьютера. Управляйте ими в одном месте.</p>
       </div>
@@ -46,13 +46,13 @@
 
     <section class="library-section">
       <div class="library-head">
-        <div><p class="eyebrow">ВАША БИБЛИОТЕКА</p><h2>Установленные расширения <span id="extension-count">0</span></h2></div>
+        <div><h2>Установленные расширения <span id="extension-count">0</span></h2></div>
         <div class="list-tools"><input id="search" type="search" placeholder="Поиск расширений…" aria-label="Поиск расширений"><button id="refresh" class="icon-button" type="button" title="Обновить список"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M20 11a8 8 0 1 0 1 5"/></svg></button></div>
       </div>
       <div id="extension-list" class="extension-list" aria-live="polite"><div class="loading-state">Загружаю список расширений…</div></div>
     </section>
 
-    <footer class="footnote"><span>Некоторые Chrome API и всплывающие окна могут быть недоступны в Electron.</span><span>Устанавливайте расширения только из источников, которым доверяете.</span></footer>
+    <footer class="footnote"><span>Совместимость с Chrome API частичная. Разрешения API действуют в текущей сессии.</span><span>Устанавливайте расширения только из источников, которым доверяете.</span></footer>
   </main>
 </div>
 <script src="extensions-page.js"></script>

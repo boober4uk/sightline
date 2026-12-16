@@ -89,3 +89,5 @@ html[data-favicon-style="color"] .tab-icon { filter: none; opacity: 1; }
 #privacy-screen p { margin-top: 8px; color: #aaaeb7; }
 @media (max-width: 840px) { #toolbar #demobtn span, #toolbar #installstorebtn span, #toolbar #downloadstorebtn span { display: none; } #toolbar #installstorebtn, #toolbar #downloadstorebtn { width: 28px; padding: 0; } #toolbar #demobtn { width: 28px; padding: 0; } #toolbar { gap: 2px; padding: 0 5px; } #sessionbtn { max-width: 120px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: 0s !important; } }
+
+#pinned-extensions{display:flex;align-items:center;gap:2px;max-width:112px;min-width:0;overflow:auto;scrollbar-width:none}#pinned-extensions:empty{display:none}#pinned-extensions img{width:18px;height:18px;object-fit:contain;border-radius:4px}html[data-favicon-style=mono] #pinned-extensions img{filter:grayscale(1)}

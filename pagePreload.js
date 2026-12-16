@@ -87,6 +87,7 @@ if (cfg.isGmail) {
     extPickFolder: () => call('ext:pick-folder'),
     extToggle: (id, on) => call('ext:toggle', id, on),
     extRemove: id => call('ext:remove', id),
+    extReload:id=>call('ext:reload',id),extCheck:id=>call('ext:check',id),extPin:(id,value)=>call('ext:pin',id,value),extGrant:(id,group,value)=>call('ext:grant',id,group,value),extOpen:(id,kind)=>call('ext:open',id,kind),
     dlGet: () => call('dl:cfg-get'),
     dlSet: c => call('dl:cfg-set', c),
     csGet: () => call('cs:cfg-get'),

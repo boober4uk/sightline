@@ -35,6 +35,7 @@ const GMAIL_URL = pathToFileURL(path.join(__dirname, 'ui', 'gmail.html')).toStri
 let win = null;
 let extensionsPopupWin = null;
 let extensionActionPopupWin = null;
+let extensionActionContext=null,extensionPanel=null;
 let tabs = [];
 const tabsByContents = new Map();
 let activeId = null;
@@ -52,7 +53,7 @@ function getProfileSession(id) {
   downloads.attach(ses);
   cookieKeeper.attach(ses);
   setupRequestTracking(ses);
-  const ready = Promise.all([proxy.apply({ ses }), extensions.attach(ses)]).then(() => undefined);
+  const ready=proxy.apply({ses}).then(()=>extensions.attach(ses,id));
   const entry = { ses, ready };
   profileSessions.set(id, entry);
   return entry;
@@ -60,6 +61,7 @@ function getProfileSession(id) {
 function switchProfile(id) {
   if (!profileList.some(p => p.id === id)) return;
   if (currentCookieProfile !== id) {
+    closeExtensionViews();if(extensionsPopupWin&&!extensionsPopupWin.isDestroyed())extensionsPopupWin.close();
     const current = activeTab();
     if (current) { lastActive.set(currentCookieProfile, current.id); win.contentView.removeChildView(current.view); }
     activeId = null; currentCookieProfile = id;
@@ -212,13 +214,14 @@ function syncPrivacy() {
 }
 function togglePresentation() {
   presentation = !presentation;
+  if(presentation)closeExtensionViews();
   syncPrivacy();
   sendState();
   sendRequests();
 }
 const isSettingsSender = e => !!e.senderFrame && e.senderFrame.url === SETTINGS_URL;
 const isGmailSender = e => !!e.senderFrame && e.senderFrame.url === GMAIL_URL;
-const isExtensionManagerSender = e => !!e.senderFrame && (e.senderFrame.url === SETTINGS_URL || e.senderFrame.url === EXTENSIONS_URL);
+const isExtensionManagerSender=e=>!!e.senderFrame&&e.senderFrame===e.sender.mainFrame&&tabsByContents.has(e.sender.id)&&(e.senderFrame.url===SETTINGS_URL||e.senderFrame.url===EXTENSIONS_URL);
 const isExtensionsPopupSender = e => !!extensionsPopupWin && !extensionsPopupWin.isDestroyed() && e.sender === extensionsPopupWin.webContents && e.senderFrame?.url === EXTENSIONS_POPUP_URL;
 function applyUA(tab) {
   const fp = store.get().fingerprint;
@@ -239,93 +242,57 @@ function openGmail() {
   if (t) switchTab(t.id); else newTab(GMAIL_URL);
 }
 
-async function openExtensionActionPopup(id, rect = null) {
-  if (!win || win.isDestroyed()) return false;
-
-  // Extension pages must be opened in the very same persistent session in
-  // which that extension was loaded. A matching partition string is not enough
-  // when the profile has not finished loading its extensions yet.
-  const entry = getProfileSession(currentCookieProfile);
-  try { await entry.ready; } catch (err) {
-    console.warn('[extensions] profile session is not ready:', err.message);
-    return false;
-  }
-  const url = extensions.getPopupUrl(id, entry.ses);
-  if (!url) {
-    console.warn('[extensions] popup is unavailable for', id, 'in profile', currentCookieProfile);
-    return false;
-  }
-
-  if (extensionActionPopupWin && !extensionActionPopupWin.isDestroyed()) {
-    extensionActionPopupWin.close();
-  }
-
-  const menuBounds = extensionsPopupWin && !extensionsPopupWin.isDestroyed()
-    ? extensionsPopupWin.getBounds() : win.getBounds();
-  const width = 360, height = 560;
-  const xHint = Number.isFinite(rect?.right) ? menuBounds.x + rect.right : menuBounds.x + menuBounds.width;
-  const yHint = Number.isFinite(rect?.top) ? menuBounds.y + rect.top : menuBounds.y;
-  const display = screen.getDisplayNearestPoint({ x: xHint, y: yHint });
-  const area = display.workArea;
-  const x = Math.max(area.x + 8, Math.min(menuBounds.x + menuBounds.width - width, area.x + area.width - width - 8));
-  const y = Math.max(area.y + 8, Math.min(yHint - 8, area.y + area.height - height - 8));
-  const popup = new BrowserWindow({
-    parent: win, x: Math.round(x), y: Math.round(y), width, height,
-    frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
-    fullscreenable: false, skipTaskbar: true, hasShadow: true, backgroundColor: '#ffffff',
-    // Pass the actual Session object used by the active profile, not a new or
-    // default session. This is required for chrome-extension:// pages to resolve.
-    webPreferences: {
-      session: entry.ses,
-      contextIsolation: true,
-      sandbox: false,
-      nodeIntegration: false,
-      webSecurity: true
-    }
-  });
-  extensionActionPopupWin = popup;
-  popup.setMenuBarVisibility(false);
-  popup.webContents.setWindowOpenHandler(({ url: target }) => {
-    if (/^https?:\/\//i.test(target)) newTab(target, currentCookieProfile);
-    return { action: 'deny' };
-  });
-  popup.webContents.on('did-fail-load', (_event, code, description, failedUrl, isMainFrame) => {
-    if (isMainFrame && code !== -3) {
-      console.warn('[extensions] popup failed to load:', code, description, failedUrl);
-    }
-  });
-  let blurTimer = null;
-  popup.on('blur', () => {
-    // A short grace period avoids closing the extension popup during the
-    // focus hand-off from the puzzle menu to this window.
-    clearTimeout(blurTimer);
-    blurTimer = setTimeout(() => {
-      if (!popup.isDestroyed() && !popup.isFocused()) popup.close();
-    }, 180);
-    blurTimer.unref?.();
-  });
-  popup.on('focus', () => { clearTimeout(blurTimer); blurTimer = null; });
-  popup.on('closed', () => {
-    clearTimeout(blurTimer);
-    if (extensionActionPopupWin === popup) extensionActionPopupWin = null;
-  });
-
-  // Close the extensions list only after the popup has been created. Keep the
-  // action popup alive independently so closing the list cannot steal its focus.
-  if (extensionsPopupWin && !extensionsPopupWin.isDestroyed()) extensionsPopupWin.close();
-  try {
-    await popup.loadURL(url);
-    if (popup.isDestroyed()) return false;
-    popup.show();
-    popup.focus();
-    return true;
-  } catch (err) {
-    console.warn('[extensions] unable to open popup:', err.message);
-    if (!popup.isDestroyed()) popup.close();
-    return false;
-  }
+function closeExtensionPanel(){
+  const p=extensionPanel;if(!p)return;extensionPanel=null;
+  try{win?.contentView.removeChildView(p.view)}catch(_){}try{p.view.webContents.close()}catch(_){}layout();sendState();
 }
-
+function closeExtensionViews(id=null,ses=null){
+  const match=ctx=>ctx&&(!id||ctx.id===id)&&(!ses||ctx.ses===ses);
+  if(match(extensionActionContext)&&extensionActionPopupWin&&!extensionActionPopupWin.isDestroyed())extensionActionPopupWin.close();
+  if(match(extensionPanel))closeExtensionPanel();
+}
+function configureExtensionView(wc,url,profile,id,ses){
+  const own=new URL(url).hostname;
+  const same=target=>{try{const u=new URL(target);return u.protocol==='chrome-extension:'&&u.hostname===own}catch(_){return false}};
+  const external=target=>{if(/^https?:\/\//i.test(target||'')&&currentCookieProfile===profile&&!presentation)newTab(target,profile)};
+  wc.setWindowOpenHandler(({url:target})=>{external(target);return {action:'deny'}});
+  const navigate=(e,target)=>{const dest=typeof target==='string'?target:e.url;if(same(dest))return;e.preventDefault();external(dest)};
+  wc.on('will-navigate',navigate);wc.on('will-redirect',navigate);
+  wc.on('console-message',(e,level,msg)=>{if(e.level==='error'||level===3)extensions.reportPageError(ses,id,e.message||msg)});
+}
+async function openExtensionPanel(id){
+  if(!win||win.isDestroyed()||presentation)return {ok:false,error:'Панель недоступна в режиме демонстрации.'};
+  const profile=currentCookieProfile,entry=getProfileSession(profile);try{await entry.ready}catch(_){return {ok:false,error:'Сессия ещё не готова.'}}
+  if(currentCookieProfile!==profile)return {ok:false,error:'Сессия сменилась.'};
+  const url=extensions.getPanelUrl(id,entry.ses);if(!url)return {ok:false,error:'У расширения нет доступной боковой панели.'};
+  closeExtensionPanel();panelOpen=false;
+  const view=new WebContentsView({webPreferences:{session:entry.ses,contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+  extensionPanel={view,id,ses:entry.ses,profile};view.setBackgroundColor('#0a0a0a');configureExtensionView(view.webContents,url,profile,id,entry.ses);
+  win.contentView.addChildView(view);layout();sendState();
+  try{await view.webContents.loadURL(url);if(extensionPanel?.view!==view)return {ok:false,error:'Панель закрыта.'};if(extensionsPopupWin&&!extensionsPopupWin.isDestroyed())extensionsPopupWin.close();return {ok:true}}
+  catch(_){extensions.reportPageError(entry.ses,id,'Ошибка загрузки боковой панели');if(extensionPanel?.view===view)closeExtensionPanel();return {ok:false,error:'Не удалось загрузить боковую панель.'}}
+}
+async function openExtensionActionPopup(id,rect=null,fromToolbar=false){
+  if(!win||win.isDestroyed()||presentation)return {ok:false,error:'Меню недоступно в режиме демонстрации.'};
+  const profile=currentCookieProfile,entry=getProfileSession(profile);try{await entry.ready}catch(_){return {ok:false,error:'Сессия ещё не готова.'}}
+  if(currentCookieProfile!==profile)return {ok:false,error:'Сессия сменилась.'};
+  const url=extensions.getPopupUrl(id,entry.ses);
+  if(!url){if(extensions.getPanelUrl(id,entry.ses))return openExtensionPanel(id);return {ok:false,error:'У расширения нет доступного всплывающего окна.'}}
+  if(extensionActionPopupWin&&!extensionActionPopupWin.isDestroyed())extensionActionPopupWin.close();
+  const bounds=!fromToolbar&&extensionsPopupWin&&!extensionsPopupWin.isDestroyed()?extensionsPopupWin.getBounds():win.getContentBounds(),zoom=fromToolbar?win.webContents.getZoomFactor()||1:1;
+  const x=bounds.x+(Number.isFinite(rect?.right)?rect.right*zoom:bounds.width),y=bounds.y+(Number.isFinite(rect?.bottom)?rect.bottom*zoom:chromeHeight),area=screen.getDisplayNearestPoint({x,y}).workArea;
+  const w=Math.min(380,area.width-16),h=Math.min(560,area.height-16);
+  const position=(pw,ph)=>({x:Math.round(Math.max(area.x+8,Math.min(x-pw,area.x+area.width-pw-8))),y:Math.round(Math.max(area.y+8,Math.min(y+5,area.y+area.height-ph-8))),width:Math.round(pw),height:Math.round(ph)});
+  const popup=new BrowserWindow({parent:win,...position(w,h),show:false,frame:false,resizable:false,movable:false,minimizable:false,maximizable:false,fullscreenable:false,skipTaskbar:true,hasShadow:true,backgroundColor:'#ffffff',webPreferences:{session:entry.ses,contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+  extensionActionPopupWin=popup;extensionActionContext={id,ses:entry.ses};popup.setMenuBarVisibility(false);configureExtensionView(popup.webContents,url,profile,id,entry.ses);
+  let timer;popup.on('blur',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!popup.isDestroyed()&&!popup.isFocused())popup.close()},180);timer.unref?.()});popup.on('focus',()=>clearTimeout(timer));popup.on('closed',()=>{clearTimeout(timer);if(extensionActionPopupWin===popup){extensionActionPopupWin=null;extensionActionContext=null}});
+  popup.webContents.on('before-input-event',(_e,input)=>{if(input.key==='Escape')popup.close()});
+  try{await popup.loadURL(url);if(popup.isDestroyed()||currentCookieProfile!==profile)return {ok:false,error:'Меню закрыто или сессия сменилась.'};
+    try{const size=await popup.webContents.executeJavaScript('({w:document.body?.scrollWidth||0,h:document.body?.scrollHeight||0})');if(!popup.isDestroyed())popup.setBounds(position(Math.min(area.width-16,Math.max(280,Math.min(520,Number(size.w)||w))),Math.min(area.height-16,Math.max(180,Math.min(620,Number(size.h)||h)))))}catch(_){}
+    if(popup.isDestroyed())return {ok:false,error:'Меню закрыто.'};
+    if(extensionsPopupWin&&!extensionsPopupWin.isDestroyed())extensionsPopupWin.close();popup.show();popup.focus();return {ok:true};
+  }catch(_){extensions.reportPageError(entry.ses,id,'Ошибка загрузки popup');if(!popup.isDestroyed())popup.close();return {ok:false,error:'Не удалось открыть меню расширения.'}}
+}
 function openExtensionsPopup(rect = null) {
   if (!win || win.isDestroyed()) return;
   if (extensionsPopupWin && !extensionsPopupWin.isDestroyed()) {
@@ -333,8 +300,8 @@ function openExtensionsPopup(rect = null) {
     return;
   }
   const width = 320;
-  const count = extensions.list().filter(x => x.enabled).length;
-  const height = Math.min(480, Math.max(184, 126 + Math.min(count, 6) * 52 + (count > 6 ? 14 : 0)));
+  const count = extensions.list(getProfileSession(currentCookieProfile).ses).filter(x=>x.enabled).length;
+  const height=Math.min(520,Math.max(220,164+Math.min(count,6)*58+(count>6?20:0)));
   const bounds = win.getContentBounds();
   const zoom = win.webContents.getZoomFactor() || 1;
   const right = Number.isFinite(rect?.right) ? rect.right * zoom : bounds.width - 12;
@@ -553,9 +520,10 @@ function layout() {
   tab.view.setBounds({
     x: 0,
     y: top,
-    width: Math.max(0, w - (panelOpen ? PANEL_W : 0)),
+    width: Math.max(0, w - (extensionPanel ? Math.min(PANEL_W,Math.floor(w*.46)) : panelOpen ? PANEL_W : 0)),
     height: Math.max(0, h - top)
   });
+  if(extensionPanel&&!extensionPanel.view.webContents.isDestroyed()){const width=Math.min(PANEL_W,Math.floor(w*.46)),view=extensionPanel.view;win.contentView.addChildView(view);view.setBounds({x:w-width,y:top,width,height:Math.max(0,h-top)})}
 }
 
 /* ---------- Контекстное меню (ПКМ) ---------- */
@@ -663,6 +631,7 @@ function sendState() {
   const tab = activeTab();
   const wc = tab ? tab.view.webContents : null;
   const nh = wc && wc.navigationHistory;
+  const ses=profileSessions.get(currentCookieProfile)?.ses;
   win.webContents.send('state', {
     tabs: profileTabs().map(t => maskTab(t)
       ? { id: t.id, title: 'Скрытая вкладка', url: '', loading: false, env: null, color: '', favicon: '' }
@@ -679,6 +648,8 @@ function sendState() {
     canBack: wc ? (nh ? nh.canGoBack() : wc.canGoBack()) : false,
     canForward: wc ? (nh ? nh.canGoForward() : wc.canGoForward()) : false,
     panelOpen,
+    extensionPanel:!!extensionPanel,
+    pinnedExtensions:ses&&!presentation?extensions.pinned(ses).slice(0,10):[],
     bookmarks: library.getBookmarks(),
     cookieProfiles: profileList.map(p => ({ ...p, count: openedProfiles.has(p.id) ? profileTabs(p.id).length : tabSession.count(p.id) })),
     activeCookieProfile: currentCookieProfile,
@@ -773,6 +744,8 @@ function setupIpc() {
   ipcMain.on('open-gmail', e => { if (isChrome(e)) openGmail(); });
   ipcMain.on('open-extensions', e => { if (isChrome(e)) openExtensions(); });
   ipcMain.on('open-extensions-popup', (e, rect) => { if (isChrome(e)) openExtensionsPopup(rect); });
+  ipcMain.on('ext:toolbar-open',async(e,id,rect)=>{if(!isChrome(e))return;const r=await openExtensionActionPopup(id,rect,true);if(!r.ok&&win&&!win.isDestroyed())dialog.showMessageBox(win,{type:'info',title:'Расширения',message:r.error}).catch(()=>{})});
+  ipcMain.on('ext:panel-close',e=>{if(isChrome(e))closeExtensionPanel()});
   const handleStorePageAction = async (e, action) => {
     const tab = tabsByContents.get(e.sender.id);
     const frameUrl = e.senderFrame?.url || '';
@@ -978,7 +951,7 @@ function setupIpc() {
     sendState();
     sendRequests();
     if (proxy.routeKey(d.proxy) !== proxy.routeKey(proxyConfig)) {
-      try { await Promise.all([proxy.apply({ closeConnections: true }), ...[...profileSessions.values()].map(entry => { entry.ready = entry.ready.catch(() => {}).then(() => proxy.apply({ ses: entry.ses, closeConnections: true })); return entry.ready; })]); }
+      try { await Promise.all([proxy.apply({ closeConnections: true }), ...[...profileSessions.values()].map(entry => { entry.ready=entry.ready.catch(()=>{}).then(async()=>{if(proxyConfig.mode==='direct'){await proxy.apply({ses:entry.ses,closeConnections:true});await extensions.applyProxyPolicy(entry.ses)}else{await extensions.applyProxyPolicy(entry.ses);await proxy.apply({ses:entry.ses,closeConnections:true})}}); return entry.ready; })]); }
       catch (_) { return { ok: true, warning: 'Настройки записаны, но прокси не удалось переключить. Проверьте адрес и перезапустите Sightline.' }; }
     }
     return { ok: true };
@@ -1023,14 +996,15 @@ function setupIpc() {
     } catch (_) {} finally { clearTimeout(timer); }
     return out;
   });
-  ipcMain.handle('ext-popup:list', e => (isExtensionsPopupSender(e) ? extensions.list() : []));
+  ipcMain.handle('ext-popup:list', e => (isExtensionsPopupSender(e) ? extensions.list(getProfileSession(currentCookieProfile).ses) : []));
   ipcMain.handle('ext-popup:pin', (e, id, pinned) => (isExtensionsPopupSender(e) ? extensions.setPinned(id, !!pinned) : { ok: false }));
   ipcMain.handle('ext-popup:toggle', (e, id, enabled) => (isExtensionsPopupSender(e) ? extensions.setEnabled(id, !!enabled) : { ok: false }));
   ipcMain.handle('ext-popup:remove', (e, id) => (isExtensionsPopupSender(e) ? extensions.remove(id) : { ok: false }));
-  ipcMain.handle('ext-popup:open', async (e, id, rect) => (isExtensionsPopupSender(e) ? { ok: await openExtensionActionPopup(id, rect) } : { ok: false }));
+  ipcMain.handle('ext-popup:open', async (e, id, rect) => (isExtensionsPopupSender(e) ? await openExtensionActionPopup(id, rect) : { ok: false }));
+  ipcMain.handle('ext-popup:panel',(e,id)=>isExtensionsPopupSender(e)?openExtensionPanel(id):{ok:false});
   ipcMain.on('ext-popup:manage', e => { if (isExtensionsPopupSender(e)) { if (extensionsPopupWin && !extensionsPopupWin.isDestroyed()) extensionsPopupWin.close(); openExtensions(); } });
   ipcMain.on('ext-popup:add', e => { if (isExtensionsPopupSender(e)) { if (extensionsPopupWin && !extensionsPopupWin.isDestroyed()) extensionsPopupWin.close(); newTab('https://chromewebstore.google.com/category/extensions'); } });
-  ipcMain.handle('ext:list', e => (isExtensionManagerSender(e) ? extensions.list() : []));
+  ipcMain.handle('ext:list', e => (isExtensionManagerSender(e) ? extensions.list(e.sender.session) : []));
   ipcMain.handle('ext:install', (e, input) => (isExtensionManagerSender(e) ? extensions.install(input) : { ok: false }));
   ipcMain.handle('ext:pick-file', async e => {
     if (!isExtensionManagerSender(e) || !win || win.isDestroyed()) return { ok: false };
@@ -1054,6 +1028,23 @@ function setupIpc() {
   });
   ipcMain.handle('ext:toggle', (e, id, on) => (isExtensionManagerSender(e) ? extensions.setEnabled(id, !!on) : { ok: false }));
   ipcMain.handle('ext:remove', (e, id) => (isExtensionManagerSender(e) ? extensions.remove(id) : { ok: false }));
+  ipcMain.handle('ext:reload',(e,id)=>isExtensionManagerSender(e)?extensions.reload(id,e.sender.session):{ok:false});
+  ipcMain.handle('ext:check',(e,id)=>isExtensionManagerSender(e)?extensions.checkWorker(id,e.sender.session):{ok:false});
+  ipcMain.handle('ext:pin',(e,id,value)=>isExtensionManagerSender(e)?extensions.setPinned(id,!!value):{ok:false});
+  ipcMain.handle('ext:grant',async(e,id,group,value)=>{
+    if(!isExtensionManagerSender(e))return {ok:false};const ses=e.sender.session;
+    if(value){const labels={cookies:'Чтение и изменение обычных cookies разрешённых сайтов (без HttpOnly)',browsingData:'Удаление данных указанных сайтов',proxy:'Изменение подключения текущей сессии',sidePanel:'Управление боковой панелью'};
+      if(!Object.hasOwn(labels,group))return {ok:false};const item=extensions.list(ses).find(x=>x.id===id&&x.permissions.includes(group));if(!item)return {ok:false};
+      const r=await dialog.showMessageBox(win,{type:'warning',title:'Разрешение расширения',message:'Разрешить «'+item.name+'»?',detail:labels[group]+'. Разрешение только в выбранной сессии. Доверяйте источнику расширения.',buttons:['Отмена','Разрешить'],defaultId:0,cancelId:0});if(r.response!==1)return {ok:false,cancelled:true};
+    }
+    return extensions.grantPermission(id,ses,group,!!value);
+  });
+  ipcMain.handle('ext:open',(e,id,kind)=>{
+    if(!isExtensionManagerSender(e)||e.sender.session!==getProfileSession(currentCookieProfile).ses)return {ok:false,error:'Сессия сменилась.'};
+    if(kind==='panel')return openExtensionPanel(id);
+    if(kind==='options'){const url=extensions.getOptionsUrl(id,e.sender.session);if(!url)return {ok:false,error:'Нет страницы настроек.'};newTab(url,currentCookieProfile);return {ok:true}}
+    return openExtensionActionPopup(id,null,true);
+  });
 
   const TAB_COLORS = [['Без цвета', ''], ['Оранжевый', '#ff7a1a'], ['Красный', '#ef5350'], ['Жёлтый', '#fbc02d'],
     ['Зелёный', '#66bb6a'], ['Голубой', '#29b6f6'], ['Синий', '#5c6bc0'], ['Фиолетовый', '#ab47bc'], ['Розовый', '#ec407a'], ['Белый', '#ffffff']];
@@ -1111,6 +1102,7 @@ function setupIpc() {
   });
   ipcMain.on('panel:toggle', e => {
     if (!isChrome(e)) return;
+    if(extensionPanel)closeExtensionPanel();
     panelOpen = !panelOpen;
     layout();
     sendState();
@@ -1220,7 +1212,7 @@ function createWindow() {
     switchProfile(currentCookieProfile);
     if (app.isPackaged) updater.check(false);
   });
-  win.on('close', () => { tabSession.save(); manual.shutdown(); if (playerWin && !playerWin.isDestroyed()) playerWin.destroy(); if (extensionsPopupWin && !extensionsPopupWin.isDestroyed()) extensionsPopupWin.destroy(); if (extensionActionPopupWin && !extensionActionPopupWin.isDestroyed()) extensionActionPopupWin.destroy(); });
+  win.on('close', () => { closeExtensionViews();tabSession.save(); manual.shutdown(); if (playerWin && !playerWin.isDestroyed()) playerWin.destroy(); if (extensionsPopupWin && !extensionsPopupWin.isDestroyed()) extensionsPopupWin.destroy(); if (extensionActionPopupWin && !extensionActionPopupWin.isDestroyed()) extensionActionPopupWin.destroy(); });
   win.on('closed', () => { clearTimeout(tabSaveTimer); win = null; for (const tab of tabs) { try { if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close(); } catch (_) {} } });
 }
 
@@ -1293,7 +1285,7 @@ app.whenReady().then(async () => {
     if (p && p.user && (!p.passEnc || password)) { e.preventDefault(); cb(p.user, password); }
   });
   await proxy.apply();
-  extensions.loadAll().catch(err => console.log('[extensions]', err.message));
+  extensions.configure({ipcMain,onChange:sendState,closeViews:closeExtensionViews});
   buildMenu();
   setupIpc();
   setupRequestTracking(session.defaultSession);

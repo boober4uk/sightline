@@ -1,6 +1,6 @@
 {
   "name": "sightline",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Sightline: a browser that shows what sites actually do",
   "main": "main.js",
   "scripts": {
@@ -9,10 +9,11 @@
     "dist:win": "electron-builder --win nsis",
     "publish:win": "electron-builder --win nsis --publish always",
     "test": "node --test test/*.test.js",
-    "notifications:test": "node notification-test/server.js"
+    "notifications:test": "node notification-test/server.js",
+    "test:extensions:integration": "electron test-integration/extensions-smoke.js"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
+    "electron": "44.10.1",
     "electron-builder": "^25.0.0"
   },
   "dependencies": {
@@ -27,7 +28,9 @@
     "files": [
       "**/*",
       "!dist/**",
-      "!README*"
+      "!README*",
+      "!test/**",
+      "!test-integration/**"
     ],
     "win": {
       "target": "nsis",
@@ -48,6 +51,11 @@
     ],
     "releaseInfo": {
       "releaseNotesFile": "release-notes.md"
+    }
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
     }
   }
 }

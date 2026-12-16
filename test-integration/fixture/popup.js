@@ -1,0 +1,1 @@
+globalThis.testCompat={cookies:typeof chrome.cookies?.get==='function',events:typeof chrome.cookies?.onChanged?.addListener==='function',proxy:typeof chrome.proxy?.settings?.get==='function',data:typeof chrome.browsingData?.remove==='function',panel:typeof chrome.sidePanel?.setOptions==='function'};

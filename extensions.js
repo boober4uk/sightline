@@ -4,6 +4,85 @@ const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const store = require('./store');
+const {createCompat,extensionId,declared,GROUPS}=require('./extension-compat');
+const profileBySession=new Map(),diagnostics=new Map(),metadata=new Map(),iconCache=new Map(),panelOptions=new WeakMap();
+let notifyChange=()=>{},closeViews=()=>{};
+const changed=()=>{try{notifyChange()}catch(_){}};
+function configure(opts){notifyChange=opts.onChange||notifyChange;closeViews=opts.closeViews||closeViews;compat.handleFrames(opts.ipcMain)}
+function getManifest(id){
+  if(!safeId(id))return null;if(metadata.has(id))return metadata.get(id);
+  try{const m=JSON.parse(fs.readFileSync(path.join(root(),id,'manifest.json'),'utf8').replace(/^\uFEFF/,''));metadata.set(id,m);return m}catch(_){return null}
+}
+function resolveIdentity(ses,runtimeId){
+  if(!/^[a-p]{32}$/.test(runtimeId))return null;
+  let id=[...loadedFor(ses)].find(([,eid])=>eid===runtimeId)?.[0],native;
+  try{native=extApi(ses).getExtension?.(runtimeId)}catch(_){}
+  if(!id&&native?.path){const candidate=path.basename(path.resolve(native.path));if(safeId(candidate)&&path.resolve(root(),candidate)===path.resolve(native.path))id=candidate}
+  const rec=id&&records().find(r=>r.id===id),manifest=rec&&getManifest(id);
+  return rec&&manifest?{recordId:id,runtimeId,manifest,enabled:rec.enabled!==false}:null;
+}
+function hasGrant(id,profile,group){
+  const r=records().find(r=>r.id===id);return !!profile&&!!r&&r.enabled!==false&&Array.isArray(r.compatGrants?.[profile])&&r.compatGrants[profile].includes(group);
+}
+function diagnosticFor(ses,id){let m=diagnostics.get(ses);if(!m)diagnostics.set(ses,m=new Map());if(!m.has(id))m.set(id,{worker:'unknown',problems:[]});return m.get(id)}
+function reportProblem(ses,id,message,worker=false){if(!id)return;const d=diagnosticFor(ses,id);if(worker)d.worker='error';if(!d.problems.includes(message))d.problems=[...d.problems,message].slice(-5);changed()}
+function classifyError(msg){
+  const s=String(msg||'');
+  if(/Cannot read properties of undefined/i.test(s)){const prop=/reading ['"]([a-zA-Z0-9_]{1,40})['"]/.exec(s)?.[1];return 'Недоступный API: обращение к undefined'+(prop?' ('+prop+')':'')+'.'}
+  if(/service worker registration failed/i.test(s))return 'Ошибка регистрации фонового процесса.';
+  if(/syntaxerror/i.test(s))return 'Синтаксическая ошибка JavaScript расширения.';
+  if(/not a function/i.test(s))return 'Расширение вызвало отсутствующий метод.';
+  return 'Ошибка JavaScript расширения (подробности в DevTools).';
+}
+function optionsFor(ses,id){let m=panelOptions.get(ses);if(!m)panelOptions.set(ses,m=new Map());if(!m.has(id))m.set(id,{enabled:true,path:getManifest(id)?.side_panel?.default_path||''});return m.get(id)}
+const compat=createCompat({
+  identity:resolveIdentity,grant:hasGrant,
+  restoreConnection:ses=>require('./proxy').apply({ses,closeConnections:true}),
+  manualProxy:()=>store.get().proxy?.mode!=='direct',
+  sidePanel:async(ses,item,method,d)=>{
+    const opts=optionsFor(ses,item.recordId);
+    if(method==='getOptions')return {...opts};
+    if(method==='setOptions'){
+      if(d.tabId!=null)throw new Error('Опции отдельной вкладки не поддерживаются.');
+      if(d.path!=null&&!extensionFile(item.recordId,d.path))throw new Error('HTML-файл панели не найден.');
+      if(d.path!=null)opts.path=d.path;if(typeof d.enabled==='boolean')opts.enabled=d.enabled;changed();return null;
+    }
+    if(method==='open')throw new Error('Откройте боковую панель вручную из меню расширений Sightline.');
+    throw new Error('Метод sidePanel не поддерживается.');
+  },
+  report:reportProblem
+});
+function observe(ses){
+  const idFor=id=>resolveIdentity(ses,id)?.recordId;
+  extApi(ses).on?.('extension-unloaded',(_e,ext)=>{const id=idFor(ext.id);if(id){loadedFor(ses).delete(id);closeViews(id,ses);changed()}});
+  const workers=ses.serviceWorkers;
+  workers?.on('registration-completed',(_e,d)=>{const id=idFor(extensionId(d.scope));if(id){diagnosticFor(ses,id).worker='registered';changed()}});
+  workers?.on('console-message',(_e,d)=>{
+    if(d.level!==3)return;let runtime=extensionId(d.sourceUrl);
+    if(!runtime)try{runtime=extensionId(workers.getInfoFromVersionID(d.versionId).scope)}catch(_){}
+    const id=idFor(runtime);if(id)reportProblem(ses,id,classifyError(d.message),true);
+  });
+  workers?.on('running-status-changed',info=>{
+    if(info.runningStatus!=='running')return;
+    try{const id=idFor(extensionId(workers.getWorkerFromVersionID(info.versionId)?.scope)),d=id&&diagnosticFor(ses,id);if(d&&d.worker!=='error'){d.worker='running';changed()}}catch(_){}
+  });
+}
+function reportPageError(ses,id,msg){reportProblem(ses,id,classifyError(msg))}
+async function grantPermission(id,ses,group,enabled){
+  const profile=profileBySession.get(ses),rec=records().find(r=>r.id===id);
+  if(!profile||!rec||!GROUPS.includes(group)||!declared(getManifest(id),group))return {ok:false,error:'Разрешение не найдено.'};
+  const old=Array.isArray(rec.compatGrants?.[profile])?rec.compatGrants[profile]:[],next=new Set(old);if(enabled)next.add(group);else next.delete(group);
+  rec.compatGrants={...rec.compatGrants,[profile]:[...next]};store.save();
+  if(rec.enabled!==false){const result=await reload(id,ses);if(!result.ok&&!proxyBlocked(rec,ses))return {ok:false,error:'Разрешение сохранено. '+result.error}}
+  changed();return {ok:true};
+}
+function proxyBlocked(rec,ses){return declared(getManifest(rec.id),'proxy')&&(!hasGrant(rec.id,profileBySession.get(ses),'proxy')||store.get().proxy?.mode!=='direct')}
+async function applyProxyPolicy(ses){
+  for(const rec of records()){if(rec.enabled===false||!declared(getManifest(rec.id),'proxy'))continue;
+    if(proxyBlocked(rec,ses)){await unloadOne(rec.id,ses);errorsFor(ses).set(rec.id,'Управление прокси требует разрешения и режима «Без прокси».')}else await loadOne(rec,ses);
+  }changed();
+}
+
 
 const MAX_ARCHIVE = 150 * 1024 * 1024;
 const MAX_FILES = 5000;
@@ -165,31 +244,36 @@ function copyUnpacked(source, dest) {
 async function loadOne(rec, ses = session.defaultSession) {
   const loaded = loadedFor(ses), errors = errorsFor(ses);
   if (loaded.has(rec.id)) return;
+  if(proxyBlocked(rec,ses)){errors.set(rec.id,'Разрешите Proxy в текущей сессии и выберите «Без прокси» в настройках Sightline.');changed();return;}
+  diagnosticFor(ses,rec.id);
   const dir = path.join(root(), rec.id);
   try {
     const ext = await extApi(ses).loadExtension(dir, { allowFileAccess: false });
     loaded.set(rec.id, ext.id); errors.delete(rec.id);
   } catch (err) { errors.set(rec.id, String(err.message || err).slice(0, 200)); }
+  changed();
 }
 async function unloadOne(id, ses = null) {
   const targets = ses ? [ses] : [...attachedSessions];
   for (const target of targets) {
     const loaded = loadedFor(target), eid = loaded.get(id);
-    if (!eid) continue;
+    closeViews(id,target);compat.forget(target,id);
+    try{await compat.restoreProxy(target,id)}catch(_){reportProblem(target,id,'Не удалось восстановить прокси.')}
+    if (!eid) {errorsFor(target).delete(id);continue;}
     try {
       const api = extApi(target);
       if (api.removeExtension) await api.removeExtension(eid);
       else if (target.removeExtension) await target.removeExtension(eid);
     } catch (_) {}
     loaded.delete(id);
-    errorsFor(target).delete(id);
-  }
+    errorsFor(target).delete(id);diagnostics.get(target)?.delete(id);panelOptions.get(target)?.delete(id);
+  }changed();
 }
-async function loadAll(ses = session.defaultSession) {
-  attachedSessions.add(ses);
+async function loadAll(ses=session.defaultSession,profile='') {
+  if(!attachedSessions.has(ses)){attachedSessions.add(ses);profileBySession.set(ses,profile);if(profile)compat.attach(ses,profile);observe(ses)}
   for (const rec of records()) if (rec.enabled !== false && safeId(rec.id)) await loadOne(rec, ses);
 }
-function attach(ses) { return loadAll(ses); }
+function attach(ses,profile=''){return loadAll(ses,profile)}
 
 async function readResponseLimited(res) {
   const length = Number(res.headers.get('content-length') || 0);
@@ -234,12 +318,13 @@ async function finishInstall(id, staging) {
   fs.renameSync(staging, dest);
   const list = records();
   const rec = list.find(x => x.id === id) || list[list.push({ id }) - 1];
-  Object.assign(rec, { name: info.name, version: info.version, mv: info.mv, enabled: true });
+  metadata.delete(id);iconCache.delete(id);
+  Object.assign(rec, { name: info.name, version: info.version, mv: info.mv, enabled: true, compatGrants:{} });
   store.save();
   await Promise.all([...attachedSessions].map(ses => loadOne(rec, ses)));
   const loadErrors = [...attachedSessions].map(ses => errorsFor(ses).get(id)).filter(Boolean);
-  if (loadErrors.length) return { ok: false, error: 'Файлы установлены, но Chromium не смог загрузить расширение во всех сессиях: ' + loadErrors[0] };
-  return { ok: true, name: info.name };
+  if(loadErrors.length)return {ok:true,name:info.name,warning:loadErrors[0]};
+  changed();return { ok: true, name: info.name };
 }
 
 async function installBuffer(buf, idHint = '') {
@@ -345,7 +430,7 @@ async function setEnabled(id, on) {
   if (on) await Promise.all([...attachedSessions].map(ses => loadOne(rec, ses)));
   else await unloadOne(id);
   const errors = [...attachedSessions].map(ses => errorsFor(ses).get(id)).filter(Boolean);
-  return { ok: errors.length === 0, error: errors[0] };
+  changed();return {ok:true,warning:errors[0]};
 }
 
 async function remove(id) {
@@ -354,10 +439,12 @@ async function remove(id) {
   const d = store.get(); d.extensions = records().filter(x => x.id !== id); store.save();
   fs.rmSync(path.join(root(), id), { recursive: true, force: true });
   for (const ses of attachedSessions) errorsFor(ses).delete(id);
+  metadata.delete(id);iconCache.delete(id);changed();
   return { ok: true };
 }
 
-function iconData(id) {
+function iconData(id){if(iconCache.has(id))return iconCache.get(id);const v=readIcon(id);iconCache.set(id,v);return v}
+function readIcon(id) {
   try {
     const dir = path.join(root(), id);
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -381,22 +468,16 @@ function iconData(id) {
 }
 
 
-function popupFileFor(id) {
-  try {
-    if (!safeId(id)) return '';
-    const dir = path.join(root(), id);
-    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
-    const popup = manifest.action?.default_popup || manifest.browser_action?.default_popup || manifest.page_action?.default_popup;
-    if (typeof popup !== 'string' || !popup.trim() || path.isAbsolute(popup)) return '';
-    const target = path.resolve(dir, popup);
-    if (target !== dir && !target.startsWith(dir + path.sep)) return '';
-    const real = fs.realpathSync(target);
-    if (real !== dir && !real.startsWith(dir + path.sep)) return '';
-    if (!fs.statSync(real).isFile()) return '';
-    return path.relative(dir, real).split(path.sep).map(encodeURIComponent).join('/');
-  } catch (_) { return ''; }
+function extensionFile(id,relative){
+  try{if(!safeId(id)||typeof relative!=='string'||!relative.trim()||path.isAbsolute(relative)||!/\.html?$/i.test(relative))return '';
+    const dir=path.join(root(),id),target=path.resolve(dir,relative);if(!target.startsWith(dir+path.sep))return '';
+    const real=fs.realpathSync(target);if(!real.startsWith(dir+path.sep)||!fs.statSync(real).isFile())return '';
+    return path.relative(dir,real).split(path.sep).map(encodeURIComponent).join('/');
+  }catch(_){return ''}
 }
-
+function popupFileFor(id){const m=getManifest(id);return extensionFile(id,m?.action?.default_popup||m?.browser_action?.default_popup||m?.page_action?.default_popup)}
+function getPanelUrl(id,ses){const options=optionsFor(ses,id),eid=loadedFor(ses).get(id),file=options.enabled&&extensionFile(id,options.path);return eid&&file?'chrome-extension://'+eid+'/'+file:''}
+function getOptionsUrl(id,ses){const m=getManifest(id),eid=loadedFor(ses).get(id),file=extensionFile(id,m?.options_ui?.page||m?.options_page);return eid&&file?'chrome-extension://'+eid+'/'+file:''}
 function popupUrlFor(id, ses = session.defaultSession) {
   const relative = popupFileFor(id);
   if (!relative) return '';
@@ -415,18 +496,27 @@ function setPinned(id, pinned) {
   const rec = records().find(x => x.id === id);
   if (!rec) return { ok: false, error: 'Расширение не найдено.' };
   rec.pinned = !!pinned;
-  store.save();
+  store.save();changed();
   return { ok: true, pinned: rec.pinned };
 }
 
-function list() {
-  return records().filter(r => safeId(r.id)).map(r => {
-    const loaded = [...attachedSessions].every(ses => loadedFor(ses).has(r.id));
-    const error = [...attachedSessions].map(ses => errorsFor(ses).get(r.id)).find(Boolean) || '';
-    return { id: r.id, name: r.name, version: r.version, mv: r.mv, enabled: r.enabled !== false, loaded, error,
-      pinned: !!r.pinned, icon: iconData(r.id), hasPopup: hasPopup(r.id) };
+async function reload(id,ses){
+  const r=records().find(x=>x.id===id);if(!r||r.enabled===false||!attachedSessions.has(ses))return {ok:false,error:'Расширение отключено или не найдено.'};
+  await unloadOne(id,ses);diagnostics.get(ses)?.delete(id);await loadOne(r,ses);const error=errorsFor(ses).get(id);return {ok:!error,error};
+}
+async function checkWorker(id,ses){
+  const runtime=loadedFor(ses).get(id);if(!runtime||!getManifest(id)?.background?.service_worker)return {ok:false,error:'Нет фонового service worker.'};
+  try{const w=await ses.serviceWorkers.startWorkerForScope('chrome-extension://'+runtime+'/');if(!w)throw new Error();diagnosticFor(ses,id).worker='running';changed();return {ok:true}}
+  catch(_){reportProblem(ses,id,'Фоновый процесс не удалось запустить. Проверьте совместимость API.',true);return {ok:false,error:'Не удалось запустить фон.'}}
+}
+function list(ses=null){
+  return records().filter(r=>safeId(r.id)).map(r=>{
+    const targets=ses?[ses]:[...attachedSessions],loaded=targets.length>0&&targets.every(s=>loadedFor(s).has(r.id)),error=targets.map(s=>errorsFor(s).get(r.id)).find(Boolean)||'';
+    const m=getManifest(r.id)||{},d=ses?diagnosticFor(ses,r.id):{worker:'unknown',problems:[]},permissions=GROUPS.filter(g=>declared(m,g)),granted=permissions.filter(g=>hasGrant(r.id,profileBySession.get(ses),g));
+    const requested=Array.isArray(m.permissions)?m.permissions.filter(x=>typeof x==='string'):[],hosts=[...(Array.isArray(m.host_permissions)?m.host_permissions:[]),...requested.filter(x=>x==='<all_urls>'||x.includes('://'))].filter(x=>typeof x==='string').slice(0,50);
+    return {id:r.id,name:r.name,version:r.version,mv:r.mv,enabled:r.enabled!==false,loaded,error,pinned:!!r.pinned,icon:iconData(r.id),hasPopup:hasPopup(r.id),hasPanel:ses?!!getPanelUrl(r.id,ses):!!m.side_panel?.default_path,hasOptions:ses?!!getOptionsUrl(r.id,ses):false,
+      permissions,granted,hosts,requested:requested.filter(x=>!hosts.includes(x)).slice(0,60),background:!!m.background?.service_worker,worker:d.worker,problems:d.problems,runtimeId:ses?loadedFor(ses).get(r.id)||'':''};
   });
 }
-
-module.exports = { install, downloadFile, suggestedFilename, installFile, installDirectory, setEnabled, setPinned, remove, list, loadAll, attach,
-  parseId, getPopupUrl, hasPopup, crxToZip, readZip, extract, readManifest, safeId };
+function pinned(ses){return records().filter(r=>r.enabled!==false&&r.pinned&&loadedFor(ses).has(r.id)).map(r=>({id:r.id,name:r.name,icon:iconData(r.id)}))}
+module.exports={install,downloadFile,suggestedFilename,installFile,installDirectory,setEnabled,setPinned,remove,list,loadAll,attach,configure,grantPermission,applyProxyPolicy,reload,checkWorker,reportPageError,getPanelUrl,getOptionsUrl,pinned,parseId,getPopupUrl,hasPopup,crxToZip,readZip,extract,readManifest,safeId};

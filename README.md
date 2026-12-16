@@ -52,8 +52,8 @@ npm run notifications:test
 ## Сборка Windows EXE
 
 ```powershell
-npm install
-npm run dist:win
+npm.cmd ci
+npm.cmd run dist:win -- --publish never
 ```
 
 Установщик и метаданные сборки появятся в `dist/`. В PowerShell можно использовать `.\build-release.ps1`. Если Windows блокирует создание символических ссылок для инструмента сборки, включите Developer Mode или выполните `.\build-release.ps1 -SkipExecutableMetadata`; в этом режиме EXE может не получить значок и метаданные приложения.
@@ -108,9 +108,9 @@ Sightline не синхронизирует профиль между устро
 - `store.js`, `tab-session.js`, `library.js` — настройки и локальные данные браузера.
 - `ui/` — интерфейс и панели.
 - `test/` — автоматические тесты.
-#   s i g h t l i n e 
- 
- 
+#\0 \0s\0i\0g\0h\0t\0l\0i\0n\0e\0
+\0
+\0
 
 ## Google / Gmail integration (0.4.0)
 
@@ -131,3 +131,12 @@ Scopes requested: `openid`, `email`, `profile`, `gmail.readonly`, and `gmail.sen
 ## Chrome profile for Google OAuth
 
 In Settings > Google and Gmail, select the Chrome profile where the target Google account is already signed in. Sightline opens the OAuth consent flow in that profile and supplies `login_hint` when Chrome exposes the account email in its Local State file. After consent, Gmail opens inside Sightline through the Gmail API. Chrome cookies and passwords are not copied. This does not bypass Google Family Link or other account-level restrictions.
+
+
+## Расширения: версия 0.4.3
+
+В меню расширений можно открыть оригинальное окно расширения, боковую панель (если она доступна), закрепить иконку и перейти к управлению. В центре расширений, в разделе «Подробнее», отображаются диагностические сообщения, состояние service worker и дополнительные разрешения текущей сессии.
+
+Electron обновлён до 44.10.1. Установленные Chrome-расширения поддерживаются лишь частично; предупреждения движка об отсутствующих разрешениях могут оставаться. Для объявленных в manifest API добавлен ограниченный слой совместимости: cookies (обычные cookies разрешённых сайтов, **без HttpOnly**), browsingData (только указанные origins и поддержанные типы хранилищ), proxy (direct/system/singleProxy, без PAC), sidePanel (локальная HTML-панель, открывается пользователем). Разрешения не переносятся между профилями; после обновления расширения требуется новое подтверждение. Это не полная реализация Chrome API.
+
+Проверки: `npm test` и `npm run test:extensions:integration`. Интеграционный тест использует искусственные данные и отдельные временные профили.
