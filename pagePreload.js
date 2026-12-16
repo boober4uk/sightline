@@ -57,10 +57,24 @@ function spoof(c) {
   }
 }
 
-/* ---------- Страница настроек: единственная, кому доступен API ---------- */
-if (cfg.isSettings) {
+/* ---------- Внутренние страницы управления: настройки и расширения ---------- */
+if (cfg.isGmail) {
   const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
   contextBridge.exposeInMainWorld('sl', {
+    googleStatus: () => call('google:status'),
+    gmailList: () => call('gmail:list'),
+    gmailGet: id => call('gmail:get', id),
+    gmailSend: message => call('gmail:send', message)
+  });
+} else if (cfg.isSettings || cfg.isExtensions) {
+  const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
+  contextBridge.exposeInMainWorld('sl', {
+    googleStatus: () => call('google:status'),
+    googleProfiles: () => call('google:profiles'),
+    googleConnect: (clientId, profileDirectory) => call('google:connect', clientId, profileDirectory),
+    googleDisconnect: () => call('google:disconnect'),
+    googleOpenConsole: page => call('google:open-console', page),
+    googleOpenMail: () => call('google:open-mail'),
     getConfig: () => call('cfg:get'),
     setConfig: c => call('cfg:set', c),
     probe: id => call('probe:run', id),
@@ -68,6 +82,9 @@ if (cfg.isSettings) {
     clearLog: () => call('log:clear'),
     extList: () => call('ext:list'),
     extInstall: input => call('ext:install', input),
+    extDownload: input => call('ext:download', input),
+    extPickFile: () => call('ext:pick-file'),
+    extPickFolder: () => call('ext:pick-folder'),
     extToggle: (id, on) => call('ext:toggle', id, on),
     extRemove: id => call('ext:remove', id),
     dlGet: () => call('dl:cfg-get'),
@@ -76,6 +93,168 @@ if (cfg.isSettings) {
     csSet: c => call('cs:cfg-set', c)
   });
 } else {
+  // Capture the physical right-click gesture before page handlers can suppress
+  // the contextmenu event. Main opens Sightline's menu on a second click only
+  // when Chromium did not emit its native context-menu event.
+  if (process.isMainFrame) {
+    const describeTarget = event => {
+      const target = event.target instanceof Element ? event.target : null;
+      const link = target && target.closest('a[href]');
+      const image = target && (target.closest('img') || target);
+      const editable = target && (target.isContentEditable || !!target.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]'));
+      let selectionText = '';
+      try { selectionText = String(window.getSelection()?.toString() || '').slice(0, 1000); } catch (_) {}
+      return {
+        x: Number(event.clientX) || 0,
+        y: Number(event.clientY) || 0,
+        linkURL: link?.href || '',
+        srcURL: image && image.tagName === 'IMG' ? image.currentSrc || image.src || '' : '',
+        selectionText,
+        isEditable: !!editable
+      };
+    };
+    window.addEventListener('pointerdown', event => {
+      if (event.button !== 2 || event.isPrimary === false) return;
+      try { ipcRenderer.send('sl:context-down', describeTarget(event)); } catch (_) {}
+    }, true);
+
+    const accentColor = () => {
+      try {
+        const meta = document.querySelector('meta[name="theme-color" i]')?.content;
+        const candidates = [meta, getComputedStyle(document.documentElement).backgroundColor,
+          document.body && getComputedStyle(document.body).backgroundColor,
+          ...Array.from(document.querySelectorAll('header,nav,main,[role="main"]')).slice(0, 3).map(el => getComputedStyle(el).backgroundColor)];
+        const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+        if (!ctx) return '#ffffff';
+        for (const candidate of candidates) {
+          if (!candidate || /^(transparent|rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\))$/i.test(String(candidate).trim())) continue;
+          const probe = document.createElement('span'); probe.style.color = String(candidate);
+          if (!probe.style.color) continue;
+          ctx.fillStyle = probe.style.color;
+          const color = ctx.fillStyle;
+          let match = color.match(/^#([0-9a-f]{3})$/i);
+          if (match) return '#' + match[1].split('').map(x => x + x).join('').toLowerCase();
+          match = color.match(/^#([0-9a-f]{6})$/i);
+          if (match) return '#' + match[1].toLowerCase();
+          match = color.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+          if (match) return '#' + match.slice(1, 4).map(x => Number(x).toString(16).padStart(2, '0')).join('');
+        }
+      } catch (_) {}
+      return '#ffffff';
+    };
+    let accentTimer = 0, lastAccent = '';
+    const reportAccent = () => {
+      clearTimeout(accentTimer);
+      accentTimer = setTimeout(() => {
+        const color = accentColor();
+        if (color !== lastAccent) { lastAccent = color; try { ipcRenderer.send('sl:page-accent', color); } catch (_) {} }
+      }, 180);
+    };
+    const observeAccent = () => {
+      if (!document.documentElement || window.__slAccentObserver) return;
+      window.__slAccentObserver = new MutationObserver(reportAccent);
+      window.__slAccentObserver.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'content'] });
+      reportAccent();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observeAccent, { once: true });
+    else observeAccent();
+    window.addEventListener('load', reportAccent, { once: true });
+
+    // Replace the Chrome-only install control on Chrome Web Store pages with
+    // native Sightline actions. The original button is hidden, not intercepted.
+    if (cfg.isChromeWebStore) {
+      const extensionId = () => {
+        const match = location.pathname.match(/(?:^|\/)([a-p]{32})(?:\/|$)/);
+        return match ? match[1] : '';
+      };
+      const actionStyle = `
+        #sl-store-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;max-width:100%;font:500 13px/1.2 Arial,sans-serif}
+        #sl-store-actions button{appearance:none;border:1px solid #222;border-radius:999px;padding:11px 18px;min-height:40px;font:600 13px Arial,sans-serif;cursor:pointer;transition:filter .15s,transform .15s}
+        #sl-store-actions button:hover{filter:brightness(1.12)} #sl-store-actions button:active{transform:translateY(1px)}
+        #sl-store-download{background:#111;color:#fff;border-color:#111} #sl-store-install{background:#fff;color:#202124;border-color:#dadce0}
+        #sl-store-status{flex-basis:100%;font-size:12px;color:#5f6368;min-height:14px}
+        #sl-store-status[data-kind=bad]{color:#b3261e} #sl-store-status[data-kind=good]{color:#137333}
+      `;
+      const roots = new Set();
+      const observed = new WeakSet();
+      const addStyle = root => {
+        if (root.querySelector?.('#sl-store-actions-style')) return;
+        const style = document.createElement('style'); style.id = 'sl-store-actions-style'; style.textContent = actionStyle;
+        (root instanceof ShadowRoot ? root : (root.head || root)).appendChild(style);
+      };
+      const allElements = root => {
+        const found = [];
+        const visit = node => {
+          if (!node?.querySelectorAll) return;
+          for (const el of node.querySelectorAll('*')) {
+            found.push(el);
+            if (el.shadowRoot) visit(el.shadowRoot);
+          }
+        };
+        visit(root); return found;
+      };
+      const scanStore = () => {
+        if (!extensionId()) return;
+        const candidates = [];
+        const rootsToScan = [document, ...allElements(document).map(el => el.shadowRoot).filter(Boolean)];
+        for (const root of rootsToScan) {
+          if (!root || !root.querySelectorAll) continue;
+          if (!observed.has(root)) {
+            observed.add(root);
+            try { new MutationObserver(scanStore).observe(root, { subtree: true, childList: true, attributes: true }); } catch (_) {}
+          }
+          for (const el of root.querySelectorAll('button,[role="button"],cr-button')) {
+            if (el.id === 'sl-store-actions' || el.closest?.('#sl-store-actions')) continue;
+            const visible = String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+            const label = String(el.getAttribute('aria-label') || el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+            const isStoreInstall = /^(add to chrome|добавить в chrome|установить|install)$/i.test(visible) || /^(add to chrome|добавить в chrome|install)$/i.test(label);
+            if (isStoreInstall) candidates.push({ el, root, priority: /^(add to chrome|добавить в chrome)$/i.test(visible) ? 0 : 1 });
+          }
+        }
+        const target = candidates.filter(x => x.el.isConnected && !x.el.closest?.('#sl-store-actions')).sort((a, b) => a.priority - b.priority)[0];
+        if (!target || target.el.parentElement?.querySelector('#sl-store-actions')) return;
+        const native = target.el;
+        native.style.setProperty('display', 'none', 'important');
+        const root = target.root;
+        addStyle(root);
+        const wrap = document.createElement('div'); wrap.id = 'sl-store-actions';
+        const download = document.createElement('button'); download.id = 'sl-store-download'; download.type = 'button'; download.textContent = 'Скачать CRX';
+        const install = document.createElement('button'); install.id = 'sl-store-install'; install.type = 'button'; install.textContent = 'Установить в Sightline';
+        const status = document.createElement('span'); status.id = 'sl-store-status'; status.setAttribute('role', 'status');
+        const setBusy = value => { download.disabled = value; install.disabled = value; };
+        const run = action => {
+          const id = extensionId(); if (!id) return;
+          setBusy(true); status.dataset.kind = ''; status.textContent = action === 'download' ? 'Подготавливаю загрузку…' : 'Устанавливаю расширение…';
+          ipcRenderer.send(action === 'download' ? 'ext:store-download' : 'ext:store-install');
+        };
+        download.addEventListener('click', () => run('download'));
+        install.addEventListener('click', () => run('install'));
+        wrap.append(download, install, status);
+        native.parentElement?.insertBefore(wrap, native.nextSibling);
+        roots.add(root);
+      };
+      ipcRenderer.on('ext:store-action-result', (_event, result) => {
+        for (const root of roots) {
+          const status = root.querySelector?.('#sl-store-status');
+          const download = root.querySelector?.('#sl-store-download');
+          const install = root.querySelector?.('#sl-store-install');
+          if (!status) continue;
+          status.dataset.kind = result?.ok ? 'good' : result?.cancelled ? '' : 'bad';
+          status.textContent = result?.cancelled ? 'Загрузка отменена.' : result?.ok
+            ? (result.action === 'download' ? `Сохранено: ${result.name || 'расширение'}` : `Установлено: ${result.name || 'расширение'}`)
+            : (result?.error || 'Не удалось выполнить действие.');
+          if (download) download.disabled = false;
+          if (install) install.disabled = false;
+        }
+      });
+      const observer = new MutationObserver(scanStore);
+      if (document.documentElement) observer.observe(document.documentElement, { subtree: true, childList: true });
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scanStore, { once: true });
+      else scanStore();
+      const timer = setInterval(scanStore, 900);
+      setTimeout(() => clearInterval(timer), 30000);
+    }
+  }
   contextBridge.exposeInMainWorld('sightlineNotify', {
     shown: () => ipcRenderer.send('sl:notification')
   });

@@ -69,7 +69,7 @@ panelBtnEl.before(dlBtn);
 panelBtnEl.before(playerBtn);
 panelBtnEl.before(miBtn);
 
-let dragId = null, renderLater = false;
+let dragId = null, renderLater = false, tabsSignature = "";
 
 function dropIndex(clientX) {
   let n = 0;
@@ -84,13 +84,30 @@ const clearMarks = () => tabsEl.querySelectorAll('.drop-before,.drop-after').for
 
 function renderTabs() {
   if (dragId !== null) { renderLater = true; return; }   // не перерисовываем вкладки посреди перетаскивания
+  const signature = JSON.stringify([state.activeId, state.tabs]);
+  if (signature === tabsSignature) return;
+  tabsSignature = signature;
+  const scroll = tabsEl.scrollLeft;
+  const focusedId = document.activeElement?.matches('.tab:focus-visible') ? document.activeElement.dataset.id : null;
+  const previousActive = tabsEl.querySelector('.tab.active')?.dataset.id;
   tabsEl.replaceChildren();
   for (const t of state.tabs) {
     const el = document.createElement('div');
     el.className = 'tab' + (t.id === state.activeId ? ' active' : '') + (t.loading ? ' loading' : '') + (t.color ? ' colored' : '');
     el.dataset.id = t.id;
     el.draggable = true;
+    el.tabIndex = 0; el.setAttribute('role', 'tab'); el.setAttribute('aria-selected', String(t.id === state.activeId));
+    el.title = t.title || t.url || 'Новая вкладка';
+    el.addEventListener('keydown', e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); api.send('tab:switch', t.id); } });
     if (t.color) el.style.setProperty('--tc', t.color);
+    const iconUrl = typeof t.favicon === 'string' && /^(https?:\/\/|data:image\/)/i.test(t.favicon) ? t.favicon : '';
+    let favicon = null;
+    if (iconUrl) {
+      favicon = document.createElement('img');
+      favicon.className = 'tab-icon'; favicon.alt = ''; favicon.draggable = false;
+      favicon.loading = 'lazy'; favicon.referrerPolicy = 'no-referrer'; favicon.src = iconUrl;
+      favicon.addEventListener('error', () => favicon.remove(), { once: true });
+    }
     const title = document.createElement('span');
     title.className = 'title';
     title.textContent = t.title || t.url || 'Новая вкладка';   // заголовки приходят от сайтов, только textContent
@@ -98,7 +115,7 @@ function renderTabs() {
     close.className = 'close';
     close.setAttribute('aria-label', 'Закрыть вкладку');
     close.addEventListener('click', e => { e.stopPropagation(); api.send('tab:close', t.id); });
-    el.append(title, close);
+    el.append(...(favicon ? [favicon] : []), title, close);
     el.addEventListener('click', () => api.send('tab:switch', t.id));
     el.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     el.addEventListener('auxclick', e => { if (e.button === 1) { e.preventDefault(); api.send('tab:close', t.id); } });
@@ -110,12 +127,23 @@ function renderTabs() {
       requestAnimationFrame(() => el.classList.add('dragging'));
     });
     el.addEventListener('dragend', () => {
-      dragId = null; clearMarks();
+      dragId = null; clearMarks(); el.classList.remove('dragging');
       if (renderLater) { renderLater = false; renderTabs(); } else el.classList.remove('dragging');
     });
     tabsEl.append(el);
   }
+  tabsEl.scrollLeft = scroll;
+  if (focusedId) tabsEl.querySelector(`[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
+  if (previousActive !== String(state.activeId)) revealActiveTab();
 }
+function revealActiveTab() {
+  const active = tabsEl.querySelector('.tab.active');
+  if (!active) return;
+  const a = active.getBoundingClientRect(), b = tabsEl.getBoundingClientRect();
+  if (a.left < b.left) tabsEl.scrollLeft -= b.left - a.left;
+  else if (a.right > b.right) tabsEl.scrollLeft += a.right - b.right;
+}
+new ResizeObserver(revealActiveTab).observe(tabsEl);
 tabsEl.addEventListener('dragover', e => {
   if (dragId === null) return;
   e.preventDefault(); e.dataTransfer.dropEffect = 'move';
@@ -131,9 +159,37 @@ tabsEl.addEventListener('drop', e => {
   api.send('tab:move', dragId, dropIndex(e.clientX));
 });
 
+
+const bookmarkBar = document.getElementById('bookmarkbar');
+const bookmarkItems = document.getElementById('bookmarkitems');
+let bookmarksSignature = '';
+function renderBookmarks(items) {
+  const signature = JSON.stringify(items || []);
+  if (signature === bookmarksSignature) return;
+  bookmarksSignature = signature;
+  const scroll = bookmarkBar.scrollLeft;
+  bookmarkItems.replaceChildren();
+  for (const b of (Array.isArray(items) ? items : [])) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'bookmark-item';
+    button.textContent = b.title || b.url; button.title = b.url; button.dataset.url = b.url;
+    button.addEventListener('click', () => api.send('nav:go', b.url));
+    bookmarkItems.append(button);
+  }
+  bookmarkBar.scrollLeft = scroll;
+}
+
 api.on('state', s => {
+  const changedTab = state.activeId !== s.activeId;
   state = s;
   renderTabs();
+  renderBookmarks(s.bookmarks);
+  renderSessions(s);
+  const currentProfile = (s.cookieProfiles || []).find(p => p.id === s.activeCookieProfile);
+  document.documentElement.style.setProperty('--session-color', currentProfile?.color || '#ff9b50');
+  const pageAccent = typeof s.pageAccent === 'string' && /^#[0-9a-f]{6}$/i.test(s.pageAccent) ? s.pageAccent : '#000000';
+  document.documentElement.style.setProperty('--page-accent', pageAccent);
+  document.documentElement.dataset.faviconStyle = s.faviconStyle === 'mono' ? 'mono' : 'color';
   backBtn.disabled = !s.canBack;
   fwdBtn.disabled = !s.canForward;
   panel.hidden = !s.panelOpen;
@@ -144,7 +200,10 @@ api.on('state', s => {
   document.getElementById('privacy-screen').hidden = !s.pageHidden;
   const active = s.tabs.find(t => t.id === s.activeId);
   if (s.pageHidden) { addr.value = ''; summary.textContent = 'Нет данных'; list.replaceChildren(); }
-  else if (active && document.activeElement !== addr) addr.value = active.url;
+  else if (active && (changedTab || document.activeElement !== addr)) addr.value = active.url;
+  const indicator = document.getElementById('siteindicator');
+  indicator.dataset.scheme = active?.url?.startsWith('https://') ? 'https' : active?.url?.startsWith('http://') ? 'http' : 'local';
+  indicator.title = indicator.dataset.scheme === 'https' ? 'HTTPS' : indicator.dataset.scheme === 'http' ? 'HTTP — соединение без шифрования' : 'Внутренняя страница';
   const chip = document.getElementById('envchip');
   const tb = document.getElementById('toolbar');
   if (active && active.env) {
@@ -196,4 +255,79 @@ document.getElementById('reload').addEventListener('click', () => api.send('nav:
 document.getElementById('newtab').addEventListener('click', () => api.send('tab:new'));
 document.getElementById('panelbtn').addEventListener('click', () => api.send('panel:toggle'));
 document.getElementById('settingsbtn').addEventListener('click', () => api.send('open-settings'));
+document.getElementById('gmailbtn').addEventListener('click', () => api.send('open-gmail'));
+document.getElementById('extensionsbtn').addEventListener('click', () => {
+  const r = document.getElementById('extensionsbtn').getBoundingClientRect();
+  api.send('open-extensions-popup', { left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+});
 demoBtn.addEventListener('click', () => api.send('presentation:toggle'));
+
+const sessionBtn = document.getElementById('sessionbtn');
+const sessionLabel = document.getElementById('sessionlabel');
+const sessionEditor = document.getElementById('sessioneditor');
+const toolbar = document.getElementById('toolbar');
+const sessionName = document.getElementById('sessionname');
+const sessionColor = document.getElementById('sessioncolor');
+const sessionSave = document.getElementById('sessionsave');
+const sessionError = document.getElementById('sessionerror');
+let editingId = null, savingSession = false;
+function renderSessions(s) {
+  const profile = (s.cookieProfiles || []).find(p => p.id === s.activeCookieProfile);
+  sessionBtn.disabled = !profile || !sessionEditor.hidden;
+  sessionLabel.textContent = profile?.name || 'Сессия';
+  sessionBtn.title = profile ? `Сессия: ${profile.name} · вкладок: ${profile.count}` : 'Сессии браузера';
+  sessionBtn.setAttribute('aria-label', sessionBtn.title);
+}
+sessionBtn.addEventListener('click', () => {
+  const r = sessionBtn.getBoundingClientRect();
+  sessionBtn.setAttribute('aria-expanded', 'true');
+  api.send('profile:menu', r.left, r.bottom);
+});
+api.on('profile:menu-closed', () => sessionBtn.setAttribute('aria-expanded', 'false'));
+api.on('profile:edit', id => {
+  const profile = id === null ? null : (state.cookieProfiles || []).find(p => p.id === id);
+  if (id !== null && !profile) return;
+  editingId = id;
+  document.getElementById('editorheading').textContent = profile ? 'Изменить сессию' : 'Новая сессия';
+  sessionName.value = profile?.name || '';
+  sessionColor.value = profile?.color || '#ff9b50';
+  sessionError.textContent = ''; sessionSave.disabled = false; savingSession = false;
+  toolbar.hidden = true; sessionEditor.hidden = false; sessionBtn.disabled = true;
+  sessionName.focus(); sessionName.select();
+});
+function closeSessionEditor() {
+  if (savingSession) return;
+  sessionEditor.hidden = true; toolbar.hidden = false;
+  renderSessions(state); sessionBtn.focus({ preventScroll: true });
+}
+document.getElementById('sessioncancel').addEventListener('click', closeSessionEditor);
+sessionEditor.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeSessionEditor(); } });
+sessionEditor.addEventListener('submit', e => {
+  e.preventDefault(); if (savingSession) return;
+  savingSession = true; sessionSave.disabled = true; sessionError.textContent = '';
+  api.send('profile:save', editingId, sessionName.value, sessionColor.value);
+});
+api.on('profile:result', result => {
+  savingSession = false; sessionSave.disabled = false;
+  if (result.ok) closeSessionEditor(); else sessionError.textContent = result.error;
+});
+
+// A WebContentsView sits above HTML; report the real bottom of the chrome in CSS pixels.
+const chromeEl = document.getElementById('chrome');
+let lastHeight = -1;
+function reportChromeHeight() {
+  const height = chromeEl.getBoundingClientRect().bottom;
+  if (height !== lastHeight) {
+    lastHeight = height;
+    document.documentElement.style.setProperty('--chrome-height', `${height}px`);
+    api.send('chrome:height', height);
+  }
+}
+new ResizeObserver(reportChromeHeight).observe(chromeEl);
+window.addEventListener('resize', reportChromeHeight);
+reportChromeHeight();
+for (const el of [tabsEl, bookmarkBar]) el.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) {
+    e.preventDefault(); el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 20 : 1);
+  }
+}, { passive: false });

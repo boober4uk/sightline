@@ -30,6 +30,16 @@ function isBlockedUrl(url) {
 // многие плееры (SoundCloud, VK) создают звук через new Audio() и не вставляют его в страницу.
 const PICK = `(() => {
   const found = new Set(document.querySelectorAll('video,audio'));
+  // Многие современные плееры прячут media-элементы в открытых shadow DOM.
+  const scan = root => {
+    for (const el of root.querySelectorAll('*')) {
+      if (el.shadowRoot) {
+        for (const media of el.shadowRoot.querySelectorAll('video,audio')) found.add(media);
+        scan(el.shadowRoot);
+      }
+    }
+  };
+  try { scan(document); } catch (_) {}
   if (window.__slMedia) for (const r of window.__slMedia) { const e = r.deref(); if (e) found.add(e); }
   const all = [...found];
   if (all.some(e => typeof MediaStream !== 'undefined' && e.srcObject instanceof MediaStream)) return 'call';
@@ -40,8 +50,13 @@ const PICK = `(() => {
 const PROBE = `(() => {
   const el = ${PICK};
   if (el === 'call') return { call: true };
-  if (!el) return null;
   const md = (navigator.mediaSession && navigator.mediaSession.metadata) || {};
+  if (!el) {
+    // Некоторые сайты используют Web Audio/MediaSession без доступного audio/video элемента.
+    if (!md.title && !md.artist) return null;
+    return { title: String(md.title || document.title || '').slice(0, 200),
+      artist: String(md.artist || '').slice(0, 120), t: 0, d: 0, paused: false, fallback: true };
+  }
   return {
     title: String(md.title || document.title || '').slice(0, 200), artist: String(md.artist || '').slice(0, 120),
     t: el.currentTime || 0, d: isFinite(el.duration) ? el.duration : 0, paused: !!(el.paused || el.ended)

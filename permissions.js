@@ -1,82 +1,70 @@
-// Разрешения сайтов: по умолчанию всё запрещено (AGENTS.md, раздел 7). Решение хранится по сайту.
-// Ненавязчивый индикатор рядом с адресной строкой показывает, сколько запросов заблокировано; клик открывает меню решений.
+// Decisions are scoped to a browser profile and an origin. Default is deny.
 const { app, session, Menu } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { decide, isAllowed: hasExplicitPermission, originOf, label } = require('./permissions-policy');
-
-let ctx = { onChange() {} };
-let saved = null;
-const blocked = new Map();   // origin -> Set(разрешение), запрошенные и отклонённые в этом сеансе
-
+let ctx = { onChange() {} }, saved;
+const blocked = new Map(), attached = new WeakSet();
 const file = () => path.join(app.getPath('userData'), 'site-permissions.json');
 function load() {
   if (saved) return saved;
-  try { saved = JSON.parse(fs.readFileSync(file(), 'utf8')) || {}; } catch (_) { saved = {}; }
+  let old; try { old = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch (_) {}
+  saved = old?.version === 2 ? old : { version: 2, profiles: { default: old || {} } };
+  saved.profiles ||= {};
   return saved;
 }
-function write() { try { fs.writeFileSync(file(), JSON.stringify(saved)); } catch (_) {} }
-
-function note(origin, perm) {
+const decisions = id => load().profiles[id] || (load().profiles[id] = {});
+const key = (id, origin) => `${id}|${origin}`;
+function write() { try { fs.writeFileSync(file(), JSON.stringify(saved), { mode: 0o600 }); } catch (_) {} }
+function note(id, origin, perm) {
   if (!origin) return;
-  if (!blocked.has(origin)) blocked.set(origin, new Set());
-  blocked.get(origin).add(perm);
-  ctx.onChange();
+  const k = key(id, origin);
+  if (!blocked.has(k)) blocked.set(k, new Set());
+  blocked.get(k).add(perm); ctx.onChange();
 }
-
-function init(c) {
-  ctx = Object.assign(ctx, c);
-  const ses = session.defaultSession;
-  // Никогда не вызываем callback(true) без явного решения пользователя.
+function attach(ses, id) {
+  if (attached.has(ses)) return;
+  attached.add(ses);
   ses.setPermissionRequestHandler((_wc, perm, cb, details) => {
-    const origin = originOf((details && details.requestingUrl) || '');
-    const d = decide(origin, perm, load());
-    if (d === 'ask') note(origin, perm);
+    const origin = originOf(details?.requestingUrl || '');
+    const d = decide(origin, perm, decisions(id));
+    if (d === 'ask') note(id, origin, perm);
     cb(d === 'allow');
   });
   ses.setPermissionCheckHandler((_wc, perm, requestingOrigin, details) => {
-    const origin = originOf(requestingOrigin || (details && details.requestingUrl) || '');
-    const d = decide(origin, perm, load());
-    if (d === 'ask') note(origin, perm);
+    const origin = originOf(requestingOrigin || details?.requestingUrl || '');
+    const d = decide(origin, perm, decisions(id));
+    if (d === 'ask') note(id, origin, perm);
     return d === 'allow';
   });
 }
-
-// Сколько запросов без решения у открытой вкладки (для индикатора).
+function init(c) { ctx = Object.assign(ctx, c); attach(session.defaultSession, 'default'); }
 function count(tab) {
-  const origin = tab ? originOf(tab.url) : '';
-  const set = origin && blocked.get(origin);
+  if (!tab) return 0;
+  const origin = originOf(tab.url), set = blocked.get(key(tab.profileId, origin));
   if (!set) return 0;
-  const s = load()[origin] || {};
-  return [...set].filter(p => !s[p]).length;
+  return [...set].filter(p => !decisions(tab.profileId)[origin]?.[p]).length;
 }
-
-function setDecision(origin, perm, value) {
-  const s = load();
-  if (!s[origin]) s[origin] = {};
+function setDecision(id, origin, perm, value) {
+  const s = decisions(id); s[origin] ||= {};
   if (value) s[origin][perm] = value; else delete s[origin][perm];
   if (!Object.keys(s[origin]).length) delete s[origin];
-  write();
-  ctx.onChange();
+  write(); ctx.onChange();
 }
-
-function isAllowed(url, perm) {
-  return hasExplicitPermission(url, perm, load());
-}
-
+function isAllowed(url, perm, id = 'default') { return hasExplicitPermission(url, perm, decisions(id)); }
 function showMenu(win, tab) {
   const origin = tab ? originOf(tab.url) : '';
   if (!origin) return;
-  const perms = new Set([...(blocked.get(origin) || []), ...Object.keys(load()[origin] || {})]);
+  const id = tab.profileId, s = decisions(id);
+  const perms = new Set([...(blocked.get(key(id, origin)) || []), ...Object.keys(s[origin] || {})]);
   const tpl = [{ label: 'Разрешения для ' + new URL(origin).host, enabled: false }, { type: 'separator' }];
   if (!perms.size) tpl.push({ label: 'Сайт ничего не запрашивал', enabled: false });
   for (const p of perms) {
-    const cur = (load()[origin] || {})[p] || '';
-    const radio = (text, value) => ({ label: text, type: 'radio', checked: cur === value, click: () => setDecision(origin, p, value) });
+    const cur = s[origin]?.[p] || '';
+    const radio = (text, value) => ({ label: text, type: 'radio', checked: cur === value, click: () => setDecision(id, origin, p, value) });
     tpl.push({ label: label(p), submenu: [radio('Спрашивать (пока запрещено)', ''), radio('Разрешить', 'allow'), radio('Запретить', 'deny')] });
   }
-  tpl.push({ type: 'separator' }, { label: 'Обновить страницу, чтобы применить', click: () => tab.view.webContents.reload() });
+  tpl.push({ type: 'separator' }, { label: 'Обновить страницу, чтобы применить', click: () => { if (!tab.view.webContents.isDestroyed()) tab.view.webContents.reload(); } });
   Menu.buildFromTemplate(tpl).popup({ window: win });
 }
-
-module.exports = { init, count, isAllowed, showMenu };
+module.exports = { init, attach, count, isAllowed, showMenu };

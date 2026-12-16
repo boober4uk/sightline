@@ -1,0 +1,170 @@
+
+> sightline@0.4.0 test
+> node --test test/*.test.js
+
+TAP version 13
+# Subtest: recognizes two right clicks near each other within the double-click window
+ok 1 - recognizes two right clicks near each other within the double-click window
+  ---
+  duration_ms: 1.026169
+  type: 'test'
+  ...
+# Subtest: ignores a single click, distant clicks and clicks outside the time window
+ok 2 - ignores a single click, distant clicks and clicks outside the time window
+  ---
+  duration_ms: 0.20332
+  type: 'test'
+  ...
+# Subtest: accepts Chrome Web Store links and IDs, but not untrusted store URLs
+ok 3 - accepts Chrome Web Store links and IDs, but not untrusted store URLs
+  ---
+  duration_ms: 0.956102
+  type: 'test'
+  ...
+# Subtest: imports a ZIP extension with a root manifest
+ok 4 - imports a ZIP extension with a root manifest
+  ---
+  duration_ms: 3.51217
+  type: 'test'
+  ...
+# Subtest: rejects ZIP path traversal before writing outside the target folder
+ok 5 - rejects ZIP path traversal before writing outside the target folder
+  ---
+  duration_ms: 1.225614
+  type: 'test'
+  ...
+# Subtest: rejects unsupported manifest versions and unsafe record IDs
+ok 6 - rejects unsupported manifest versions and unsafe record IDs
+  ---
+  duration_ms: 1.287389
+  type: 'test'
+  ...
+# Subtest: installs a local CRX/ZIP file and records it for the next launch
+ok 7 - installs a local CRX/ZIP file and records it for the next launch
+  ---
+  duration_ms: 4.790415
+  type: 'test'
+  ...
+# Subtest: installs an unpacked extension folder
+ok 8 - installs an unpacked extension folder
+  ---
+  duration_ms: 2.41364
+  type: 'test'
+  ...
+# Subtest: downloads a direct HTTPS ZIP URL and rejects plain HTTP
+ok 9 - downloads a direct HTTPS ZIP URL and rejects plain HTTP
+  ---
+  duration_ms: 18.682487
+  type: 'test'
+  ...
+# Subtest: downloads a Chrome Web Store CRX directly to a user-selected file
+ok 10 - downloads a Chrome Web Store CRX directly to a user-selected file
+  ---
+  duration_ms: 1.294349
+  type: 'test'
+  ...
+# Subtest: lists Inbox and maps Gmail metadata into safe display fields
+ok 11 - lists Inbox and maps Gmail metadata into safe display fields
+  ---
+  duration_ms: 21.808246
+  type: 'test'
+  ...
+# Subtest: reads UTF-8 plain-text message bodies
+ok 12 - reads UTF-8 plain-text message bodies
+  ---
+  duration_ms: 0.729976
+  type: 'test'
+  ...
+# Subtest: sends a Gmail API message with UTF-8 encoded subject
+ok 13 - sends a Gmail API message with UTF-8 encoded subject
+  ---
+  duration_ms: 1.085249
+  type: 'test'
+  ...
+# Subtest: notification test server exposes only its static allowlist on loopback
+ok 14 - notification test server exposes only its static allowlist on loopback
+  ---
+  duration_ms: 20.600319
+  type: 'test'
+  ...
+# Subtest: камера, микрофон и геолокация по умолчанию запрещены
+ok 15 - камера, микрофон и геолокация по умолчанию запрещены
+  ---
+  duration_ms: 1.008762
+  type: 'test'
+  ...
+# Subtest: неизвестное разрешение не разрешается само
+ok 16 - неизвестное разрешение не разрешается само
+  ---
+  duration_ms: 0.211213
+  type: 'test'
+  ...
+# Subtest: у внутренних страниц без origin разрешений нет
+ok 17 - у внутренних страниц без origin разрешений нет
+  ---
+  duration_ms: 0.296303
+  type: 'test'
+  ...
+# Subtest: безопасные исключения разрешены без вопроса
+ok 18 - безопасные исключения разрешены без вопроса
+  ---
+  duration_ms: 0.157591
+  type: 'test'
+  ...
+# Subtest: сохранённое решение действует только для своего сайта и своего разрешения
+ok 19 - сохранённое решение действует только для своего сайта и своего разрешения
+  ---
+  duration_ms: 0.246126
+  type: 'test'
+  ...
+# Subtest: уведомление без явного разрешения не считается разрешённым
+ok 20 - уведомление без явного разрешения не считается разрешённым
+  ---
+  duration_ms: 0.332619
+  type: 'test'
+  ...
+# Subtest: origin извлекается только у http и https
+ok 21 - origin извлекается только у http и https
+  ---
+  duration_ms: 0.203841
+  type: 'test'
+  ...
+# Subtest: permission grants never cross profile boundaries
+ok 22 - permission grants never cross profile boundaries
+  ---
+  duration_ms: 4.057354
+  type: 'test'
+  ...
+# Subtest: existing four profiles retain their original Chromium partitions
+ok 23 - existing four profiles retain their original Chromium partitions
+  ---
+  duration_ms: 1.386691
+  type: 'test'
+  ...
+# Subtest: rename and recolor retain stable storage ID; new sessions get unique partitions
+ok 24 - rename and recolor retain stable storage ID; new sessions get unique partitions
+  ---
+  duration_ms: 2.190669
+  type: 'test'
+  ...
+# Subtest: reject invalid names, colors and IDs
+ok 25 - reject invalid names, colors and IDs
+  ---
+  duration_ms: 0.283313
+  type: 'test'
+  ...
+# Subtest: legacy migration, lazy restoration, isolated persistence, empty lists and opt-out
+ok 26 - legacy migration, lazy restoration, isolated persistence, empty lists and opt-out
+  ---
+  duration_ms: 3.847253
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 296.205838

@@ -20,11 +20,10 @@ function routeKey(cfg) {
   return cfg.mode === 'system' && !skipSystemProxy ? 'system' : 'direct';
 }
 
-async function apply({ closeConnections = false } = {}) {
+async function apply({ closeConnections = false, ses = session.defaultSession } = {}) {
   const cfg = store.get().proxy;
   const { mode, sites } = cfg;
   const p = activeProxy(cfg);
-  const ses = session.defaultSession;
   let config = { mode: 'direct' };
   if (mode === 'system' && !skipSystemProxy) config = { mode: 'system' };
   if (p && mode === 'all') config = { mode: 'fixed_servers', proxyRules: `${p.scheme}://${p.host}:${p.port}`, proxyBypassRules: '<local>' };

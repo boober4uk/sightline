@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+<title>Gmail — Sightline</title>
+<link rel="stylesheet" href="gmail.css">
+</head>
+<body>
+<header class="top"><div class="brand"><span class="mark">M</span><strong>Gmail</strong><small>в Sightline</small></div><div class="account" id="account">Проверяем аккаунт…</div><button id="refresh" title="Обновить">↻</button><button id="compose" class="primary">Написать</button></header>
+<div class="layout">
+  <aside class="side"><button class="active">Входящие</button><p class="hint">Почта загружается напрямую через Gmail API. Пароль Google не передаётся Sightline.</p></aside>
+  <main class="content">
+    <div id="status" class="status">Загрузка…</div>
+    <div class="columns"><section class="messages" id="messages" aria-label="Список писем"></section><section class="reader" id="reader"><div class="placeholder">Выберите письмо, чтобы прочитать его.</div></section></div>
+  </main>
+</div>
+<div class="modal" id="composeModal" hidden><form id="composeForm"><div class="modal-head"><b>Новое сообщение</b><button type="button" id="closeCompose">×</button></div><label>Кому<input id="to" type="email" required autocomplete="email"></label><label>Тема<input id="subject" type="text"></label><label>Сообщение<textarea id="body" rows="10"></textarea></label><div class="modal-actions"><span id="sendStatus"></span><button class="primary" type="submit" id="send">Отправить</button></div></form></div>
+<script src="gmail.js"></script>
+</body>
+</html>

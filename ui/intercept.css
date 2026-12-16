@@ -1,7 +1,7 @@
 #mibtn, #playerbtn, #dlbtn { position: relative; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; margin-right: 6px;
-  background: transparent; color: #9a9aa2; border: 1px solid #26262b; border-radius: 50%; cursor: pointer;
+  background: transparent; color: #9a9aa2; border: 1px solid #1b1b1b; border-radius: 50%; cursor: pointer;
   transition: color .18s, border-color .18s, background .18s, transform .18s; }
-#mibtn:hover, #playerbtn:hover, #dlbtn:hover { color: #fff; border-color: #3d3d44; background: #ffffff0a; }
+#mibtn:hover, #playerbtn:hover, #dlbtn:hover { color: #fff; border-color: #2c2c2c; background: #ffffff0a; }
 #mibtn:active, #playerbtn:active, #dlbtn:active { transform: scale(.93); }
 #mibtn:focus-visible, #playerbtn:focus-visible, #dlbtn:focus-visible { outline: 2px solid #ff7a1a; outline-offset: 2px; }
 #mibtn svg, #playerbtn svg, #dlbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; overflow: visible; }
@@ -16,7 +16,7 @@
 @keyframes mi-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.5); } }
 @keyframes mi-ring { 0% { transform: scale(.85); opacity: .55; } 100% { transform: scale(1.2); opacity: 0; } }
 #mibtn b { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #ff7a1a; color: #1a1006;
-  font: 700 10.5px/17px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #0b0b0c; }
+  font: 700 10.5px/17px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #000000; }
 @media (prefers-reduced-motion: reduce) { #mibtn *, #mibtn::after { animation: none !important; transition: none !important; } }
 
 #tabs, .tab { -webkit-app-region: no-drag; }

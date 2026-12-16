@@ -13,7 +13,7 @@ function open() {
   if (bar && !bar.isDestroyed()) { bar.focus(); bar.webContents.send('find:focus'); return; }
   const win = ctx.getWindow();
   if (!win || win.isDestroyed()) return;
-  bar = popup.open(win, { file: 'find.html', width: 380, height: 48, fixed: true, closeOnBlur: false, ...popup.anchorRight(win, 380, 92) });
+  bar = popup.open(win, { file: 'find.html', width: 380, height: 48, fixed: true, closeOnBlur: false, ...popup.anchorRight(win, 380, 112) });
   bar.on('closed', () => { stopFind(); bar = null; });
 }
 

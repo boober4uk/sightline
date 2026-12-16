@@ -14,13 +14,14 @@ function watchTab(tab) {
 
 function remember(tab) {
   if (!tab || !/^https?:\/\//i.test(tab.url || '') || ctx.skipUrl(tab.url)) return;   // защищённые сайты не запоминаем
-  closed.push({ url: tab.url, color: tab.color || '' });
+  closed.push({ url: tab.url, profileId: tab.profileId, color: tab.color || '' });
   if (closed.length > MAX_CLOSED) closed.shift();
 }
 function reopen() {
-  const c = closed.pop();
-  if (!c) return false;
-  const t = ctx.newTab(c.url);
+  const index = closed.findLastIndex(c => c.profileId === ctx.getProfileId());
+  if (index < 0) return false;
+  const [c] = closed.splice(index, 1);
+  const t = ctx.newTab(c.url, c.profileId);
   if (t && c.color) t.color = c.color;
   ctx.refresh();
   return true;

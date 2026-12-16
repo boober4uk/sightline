@@ -7,6 +7,8 @@ const DEFAULTS = {
     screenWidth: 0, screenHeight: 0, colorDepth: 0, webglVendor: '', webglRenderer: '', canvasNoise: true, seed: 0 },
   proxy: { mode: 'direct', activeId: '', list: [], sites: [], testSites: ['https://example.com', 'https://www.wikipedia.org'] },
   devMode: false,
+  faviconStyle: 'color',
+  googleOAuth: { clientId: '', profileDirectory: 'Default', refreshTokenEnc: '', accessTokenEnc: '', expiresAt: 0, email: '' },
   rules: [],
   protected: [],
   edits: {}
@@ -21,6 +23,8 @@ function load() {
   data = { ...structuredClone(DEFAULTS), ...d };
   data.fingerprint = { ...DEFAULTS.fingerprint, ...d.fingerprint };
   data.proxy = { ...DEFAULTS.proxy, ...d.proxy };
+  data.faviconStyle = d.faviconStyle === 'mono' ? 'mono' : 'color';
+  data.googleOAuth = { ...DEFAULTS.googleOAuth, ...(d.googleOAuth || {}) };
   if (data.proxy.mode === 'off') data.proxy.mode = 'direct';
   return data;
 }

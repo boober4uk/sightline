@@ -6,8 +6,11 @@ let quitting = false;
 
 const persistKey = c => `${c.name}|${c.domain}|${c.path}`;
 
-function start() {
-  const ses = session.defaultSession;
+const attached = new Set();
+function attach(ses, extendSessionCookies = false) {
+  if (attached.has(ses)) return;
+  attached.add(ses);
+  if (!extendSessionCookies) return;
   const busy = new Set();
 
   // Куки без срока жизни Chromium стирает при закрытии. Даём им срок
@@ -26,7 +29,10 @@ function start() {
     ses.cookies.set(details).catch(() => {}).finally(() => busy.delete(key));
   });
 
-  const flush = () => Promise.all([ses.cookies.flushStore(), ses.flushStorageData()]).catch(() => {});
+}
+function start() {
+  attach(session.defaultSession, true);
+  const flush = () => Promise.allSettled([...attached].map(async ses => { await ses.cookies.flushStore(); ses.flushStorageData(); }));
   const timer = setInterval(flush, FLUSH_EVERY_MS);
   timer.unref();
 
@@ -39,4 +45,4 @@ function start() {
   });
 }
 
-module.exports = { start };
+module.exports = { start, attach };

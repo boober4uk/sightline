@@ -96,8 +96,11 @@ function vtLabel(vt) {
 }
 
 /* ---------- События загрузок ---------- */
-function attach() {
-  session.defaultSession.on('will-download', (_e, item) => {
+const attached = new WeakSet();
+function attach(ses = session.defaultSession) {
+  if (attached.has(ses)) return;
+  attached.add(ses);
+  ses.on('will-download', (_e, item) => {
     const it = { id: nextId++, ref: item, name: item.getFilename(), total: item.getTotalBytes(), received: 0, state: 'progressing',
       paused: false, speed: 0, lastT: Date.now(), lastB: 0, path: '', icon: null, vt: null };
     items.unshift(it); if (items.length > MAX_ITEMS) items.length = MAX_ITEMS;
@@ -223,4 +226,4 @@ function setup() {
 }
 
 function init(c) { ctx = Object.assign(ctx, c); attach(); setup(); }
-module.exports = { init, status, showMenu, publicCfg, setCfg };
+module.exports = { attach, init, status, showMenu, publicCfg, setCfg };

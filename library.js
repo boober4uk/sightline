@@ -68,7 +68,7 @@ function show(view) {
   if (win && !win.isDestroyed()) { win.close(); return; }
   const parent = ctx.getWindow();
   if (!parent || parent.isDestroyed()) return;
-  win = popup.open(parent, { file: 'library.html', hash: view === 'bookmarks' ? 'bookmarks' : 'history', width: 460, height: 520, fixed: true, ...popup.anchorRight(parent, 460, 86) });
+  win = popup.open(parent, { file: 'library.html', hash: view === 'bookmarks' ? 'bookmarks' : 'history', width: 460, height: 520, fixed: true, ...popup.anchorRight(parent, 460, 108) });
   win.on('closed', () => { win = null; });
 }
 const isLib = e => !!win && !win.isDestroyed() && e.sender === win.webContents;
@@ -93,4 +93,6 @@ function init(c) {
   ipcMain.on('lib:record', (e, on) => { if (isLib(e)) { load().record = !!on; save(); } });
 }
 
-module.exports = { init, visit, title, toggleBookmark, show };
+function getBookmarks() { return load().bookmarks.slice(0, 100).map(b => ({ url: b.url, title: b.title || b.url })); }
+
+module.exports = { init, visit, title, toggleBookmark, show, getBookmarks };

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;">
+<title>Расширения — Sightline</title>
+<link rel="stylesheet" href="extensions-page.css">
+</head>
+<body>
+<div class="page-shell">
+  <header class="topbar">
+    <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.2 4.5a3.2 3.2 0 1 1 6.4 0v2.2h2.1a2.8 2.8 0 1 1 0 5.6h-2.1v2.1a2.8 2.8 0 1 1-5.6 0v-2.1H6.8a2.8 2.8 0 1 1 0-5.6H9V4.5Z"/></svg></div>
+    <div class="brand-copy"><b>Sightline</b><span>Центр расширений</span></div>
+    <span class="top-spacer"></span>
+    <span class="local-badge"><i></i>Локальное управление</span>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">ПЕРСОНАЛИЗАЦИЯ БРАУЗЕРА</p>
+        <h1>Расширения</h1>
+        <p class="subtitle">Устанавливайте дополнения из Chrome Web Store, по прямой ссылке или с компьютера. Управляйте ими в одном месте.</p>
+      </div>
+      <div class="extension-art" aria-hidden="true"><svg viewBox="0 0 96 96"><path d="M33 14a12 12 0 1 1 24 0v10h10a10 10 0 1 1 0 20H57v10a10 10 0 1 1-20 0V44H27a10 10 0 1 1 0-20h10V14Z"/><circle cx="68" cy="68" r="5"/><circle cx="22" cy="70" r="3"/></svg></div>
+    </section>
+
+    <section class="install-card">
+      <div class="section-heading">
+        <div class="heading-icon"><svg viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/></svg></div>
+        <div><h2>Добавить расширение</h2><p>Вставьте ссылку на страницу магазина, ID или прямую HTTPS-ссылку на CRX / ZIP.</p></div>
+      </div>
+      <div class="url-row">
+        <input id="extension-url" type="text" placeholder="https://chromewebstore.google.com/detail/... или https://site.com/addon.crx" autocomplete="url" spellcheck="false">
+        <button id="install-url" class="primary" type="button">Установить</button>
+      </div>
+      <div class="actions-row">
+        <button id="download-file" class="secondary" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M5 19h14"/></svg>Скачать CRX / ZIP</button>
+        <button id="pick-file" class="secondary" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4zM4 7V5h6l2 2"/></svg>Выбрать файл</button>
+        <button id="pick-folder" class="secondary" type="button"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3zM3 7V5h7l2 2"/></svg>Распакованная папка</button>
+        <a class="store-link" href="https://chromewebstore.google.com/">Открыть Chrome Web Store ↗</a>
+      </div>
+      <p class="hint">Поддерживаются CRX, ZIP и папки с manifest.json. Для страницы Chrome Web Store также можно нажать «Установить в Sightline» в панели браузера. Максимальный размер — 150 МБ.</p>
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <section class="library-section">
+      <div class="library-head">
+        <div><p class="eyebrow">ВАША БИБЛИОТЕКА</p><h2>Установленные расширения <span id="extension-count">0</span></h2></div>
+        <div class="list-tools"><input id="search" type="search" placeholder="Поиск расширений…" aria-label="Поиск расширений"><button id="refresh" class="icon-button" type="button" title="Обновить список"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M20 11a8 8 0 1 0 1 5"/></svg></button></div>
+      </div>
+      <div id="extension-list" class="extension-list" aria-live="polite"><div class="loading-state">Загружаю список расширений…</div></div>
+    </section>
+
+    <footer class="footnote"><span>Некоторые Chrome API и всплывающие окна могут быть недоступны в Electron.</span><span>Устанавливайте расширения только из источников, которым доверяете.</span></footer>
+  </main>
+</div>
+<script src="extensions-page.js"></script>
+</body>
+</html>

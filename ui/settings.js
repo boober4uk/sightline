@@ -90,6 +90,29 @@ function section(title, lead, ...c) {
   return h('section', {}, h('h2', { textContent: title }), h('p', { className: 'lead', textContent: lead }), ...c);
 }
 
+function appearanceSection() {
+  const draw = () => {
+    const options = [
+      { value: 'mono', title: 'Чёрно-белые', sub: 'Фильтр оттенков серого без перекрашивания в белый' },
+      { value: 'color', title: 'Стандартные', sub: 'Оригинальные цвета значков сайтов' }
+    ];
+    box.replaceChildren(...options.map(option => {
+      const preview = h('div', { className: 'icon-preview ' + option.value },
+        h('span', {}, svg(['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 7v5l3 2'])),
+        h('span', {}, svg(['M5 5h14v14H5z', 'M8 9h8', 'M8 13h5'])));
+      const button = h('button', { className: 'appearance-option', type: 'button', 'aria-pressed': String((cfg.faviconStyle || 'color') === option.value),
+        on: { click: () => { cfg.faviconStyle = option.value; draw(); markDirty(); } } },
+        preview, h('span', { className: 'appearance-copy' }, h('b', { textContent: option.title }), h('small', { textContent: option.sub })));
+      return button;
+    }));
+  };
+  const box = h('div', { className: 'appearance-options' });
+  draw();
+  return section('Внешний вид', 'Настройте отображение элементов браузера. Изменения применяются после сохранения.',
+    h('h3', { textContent: 'Иконки вкладок' }), box,
+    h('p', { className: 'note', textContent: 'Используются настоящие favicon сайта, включая SVG-иконки, если сайт их предоставляет. Чёрно-белый режим применяет фильтр оттенков серого с сохранением светлоты и деталей; стандартный сохраняет исходные цвета.' }));
+}
+
 function realValues() {
   const rows = [['userAgent', navigator.userAgent], ['platform', navigator.platform], ['language', navigator.language],
     ['hardwareConcurrency', navigator.hardwareConcurrency], ['deviceMemory', navigator.deviceMemory], ['screen', screen.width + 'x' + screen.height], ['colorDepth', screen.colorDepth]];
@@ -288,35 +311,149 @@ function interceptSection() {
     h('p', { className: 'note', textContent: 'Пока перехват включён, правила запросов приостановлены. WebSocket и другие окна Sightline не затрагиваются.' }));
 }
 
-function extensionsSection() {
-  const out = h('p', { className: 'note', role: 'status' });
-  const input = h('input', { type: 'text', placeholder: 'https://chromewebstore.google.com/detail/… или ID', 'aria-label': 'Ссылка или ID расширения', spellcheck: false });
-  const list = h('div');
-  const form = h('div', { className: 'inline-form', 'data-nodirty': '' }, input);
-  const draw = async () => {
-    const items = await window.sl.extList();
-    list.replaceChildren(...(items.length ? items.map(x => {
-      const t = h('input', { type: 'checkbox', checked: x.enabled, 'aria-label': 'Включено' });
-      t.addEventListener('change', async () => { const r = await window.sl.extToggle(x.id, t.checked); out.textContent = r.ok ? 'Готово. Обновите открытые страницы.' : (r.error || 'Не удалось.'); draw(); });
-      return h('div', { className: 'ext', 'data-nodirty': '' },
-        h('div', {}, h('b', { textContent: x.name || x.id }), h('small', { textContent: `v${x.version || '?'} · manifest v${x.mv || '?'} · ${x.enabled ? (x.loaded ? 'работает' : 'не загружено') : 'выключено'}` }),
-          ...(x.error ? [h('small', { className: 'bad', textContent: x.error })] : [])),
-        t, h('button', { className: 'ghost', type: 'button', textContent: 'Удалить', on: { click: async () => { await window.sl.extRemove(x.id); draw(); } } }));
-    }) : [h('p', { className: 'note', textContent: 'Расширений пока нет.' })]));
+
+function googleSection() {
+  const g = cfg.googleOAuth || (cfg.googleOAuth = { clientId: '', connected: false, email: '' });
+  const clientId = h('input', { type: 'text', value: g.clientId || '', placeholder: '1234567890-....apps.googleusercontent.com', spellcheck: false, autocomplete: 'off', 'aria-label': 'Google OAuth Client ID' });
+  const chromeProfile = h('select', { 'aria-label': 'Профиль Chrome для входа' });
+  const loadChromeProfiles = async (selected = g.profileDirectory || 'Default') => {
+    try {
+      const profiles = await window.sl.googleProfiles();
+      chromeProfile.replaceChildren(...(profiles || []).map(profile => {
+        const option = h('option', { value: profile.directory, textContent: `${profile.name}${profile.email ? ` · ${profile.email}` : ''}${profile.lastUsed ? ' · последний использованный' : ''}` });
+        return option;
+      }));
+      if (!chromeProfile.options.length) chromeProfile.append(h('option', { value: 'Default', textContent: 'Профиль Chrome по умолчанию' }));
+      chromeProfile.value = (profiles || []).some(profile => profile.directory === selected) ? selected : ((profiles || []).find(profile => profile.lastUsed)?.directory || 'Default');
+    } catch (_) { chromeProfile.replaceChildren(h('option', { value: 'Default', textContent: 'Профиль Chrome по умолчанию' })); }
   };
-  const btn = h('button', { className: 'primary', type: 'button', textContent: 'Установить', on: { click: async () => {
-    btn.disabled = true; out.textContent = 'Скачиваю из Chrome Web Store…';
-    const r = await window.sl.extInstall(input.value);
-    btn.disabled = false;
-    out.textContent = r.ok ? `Установлено: ${r.name}. Обновите открытые страницы.` : r.error;
-    if (r.ok) input.value = '';
-    draw();
-  } } });
-  form.append(btn);
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
+  const status = h('p', { className: 'note', role: 'status', 'aria-live': 'polite', textContent: 'Проверяем подключение…' });
+  const connect = h('button', { className: 'primary', type: 'button', textContent: 'Войти через Google' });
+  const open = h('button', { className: 'secondary', type: 'button', textContent: 'Открыть Gmail в Sightline', disabled: true });
+  const disconnect = h('button', { className: 'secondary', type: 'button', textContent: 'Отключить аккаунт', disabled: true });
+  const refresh = async () => {
+    try {
+      const state = await window.sl.googleStatus();
+      const connected = !!state?.connected;
+      status.textContent = connected ? `Подключён аккаунт ${state.email || 'Google'}. Авторизация сохранена в защищённом хранилище Windows.` : 'Google ещё не подключён.';
+      status.className = 'note ' + (connected ? 'good' : '');
+      open.disabled = !connected; disconnect.disabled = !connected;
+      if (state?.clientId && !clientId.value) clientId.value = state.clientId;
+      await loadChromeProfiles(state?.profileDirectory || 'Default');
+    } catch (error) { status.textContent = error.message || 'Не удалось проверить подключение.'; }
+  };
+  connect.addEventListener('click', async () => {
+    const id = clientId.value.trim();
+    if (!id) { status.textContent = 'Сначала вставьте Google OAuth Client ID.'; status.className = 'note bad'; clientId.focus(); return; }
+    connect.disabled = true; status.textContent = 'Открываем системный браузер для входа…'; status.className = 'note';
+    try {
+      const result = await window.sl.googleConnect(id, chromeProfile.value || 'Default');
+      if (!result?.ok) throw new Error(result?.error || 'Не удалось подключить Google.');
+      g.clientId = id; g.connected = true; g.email = result.email || '';
+      status.textContent = `Подключён аккаунт ${result.email || 'Google'}.`; status.className = 'note good';
+      open.disabled = false; disconnect.disabled = false;
+      markDirty();
+      await save();
+      await window.sl.googleOpenMail();
+    } catch (error) { status.textContent = error.message || 'Ошибка авторизации.'; status.className = 'note bad'; }
+    finally { connect.disabled = false; }
+  });
+  open.addEventListener('click', async () => {
+    const result = await window.sl.googleOpenMail();
+    if (!result?.ok) { status.textContent = 'Не удалось открыть Gmail.'; status.className = 'note bad'; }
+  });
+  disconnect.addEventListener('click', async () => {
+    disconnect.disabled = true; status.textContent = 'Отключаем Google…';
+    try { await window.sl.googleDisconnect(); g.connected = false; g.email = ''; status.textContent = 'Google-аккаунт отключён.'; status.className = 'note'; open.disabled = true; }
+    catch (error) { status.textContent = error.message || 'Не удалось отключить аккаунт.'; status.className = 'note bad'; }
+    finally { disconnect.disabled = false; }
+  });
+  refresh();
+  return section('Google и Gmail', 'Выберите профиль Chrome, где уже выполнен вход в Google. Sightline откроет OAuth именно в этом профиле, а после подтверждения почта будет открываться внутри Sightline через Gmail API. Cookies и пароли не копируются.',
+    h('div', { className: 'ext-install' },
+      h('b', { textContent: 'OAuth 2.0 для настольного приложения' }),
+      h('p', { className: 'note', textContent: 'В Google Cloud Console создайте OAuth Client ID типа Desktop app и включите Gmail API. Вставьте Client ID ниже. Не создавайте тип Web application и не добавляйте вручную Authorized redirect URI: Sightline использует loopback-адрес http://127.0.0.1 с динамическим портом (без пути). Client Secret не нужен: используется PKCE.' }),
+      h('label', {}, 'Профиль Chrome с активным аккаунтом Google', chromeProfile),
+      h('label', {}, 'Google OAuth Client ID', clientId),
+      h('div', { className: 'ext-actions' }, connect, open, disconnect), status,
+      h('p', { className: 'note', textContent: 'Sightline запрашивает доступ к чтению писем и отправке писем. Токены шифруются системным хранилищем Windows. Вы можете отозвать доступ кнопкой «Отключить аккаунт».' }),
+      h('div', { className: 'ext-actions' },
+        h('button', { type: 'button', className: 'secondary', textContent: 'Открыть Gmail API в Google Cloud', on: { click: () => window.sl.googleOpenConsole('api') } }),
+        h('button', { type: 'button', className: 'secondary', textContent: 'Создать OAuth Client ID', on: { click: () => window.sl.googleOpenConsole('clients') } }))));
+}
+
+function extensionsSection() {
+  const out = h('p', { className: 'note ext-status', role: 'status', 'aria-live': 'polite' });
+  const input = h('input', { type: 'text', placeholder: 'Ссылка Chrome Web Store, ID или HTTPS-ссылка на .crx / .zip',
+    'aria-label': 'Ссылка на расширение', spellcheck: false, autocomplete: 'url' });
+  const list = h('div', { className: 'ext-list' });
+  const installBtn = h('button', { className: 'primary', type: 'button', textContent: 'Скачать и установить' });
+  const fileBtn = h('button', { className: 'secondary', type: 'button', textContent: 'Выбрать файл .CRX / .ZIP' });
+  const folderBtn = h('button', { className: 'secondary', type: 'button', textContent: 'Выбрать папку расширения' });
+  const downloadBtn = h('button', { className: 'secondary', type: 'button', textContent: 'Скачать CRX / ZIP' });
+  const controls = [installBtn, fileBtn, folderBtn, downloadBtn];
+
+  const draw = async () => {
+    let items = [];
+    try { items = await window.sl.extList(); } catch (_) {}
+    list.replaceChildren(...(items.length ? items.map(x => {
+      const toggle = h('input', { type: 'checkbox', checked: x.enabled, 'aria-label': 'Включено' });
+      toggle.addEventListener('change', async () => {
+        toggle.disabled = true;
+        const result = await window.sl.extToggle(x.id, toggle.checked);
+        out.textContent = result.ok ? 'Настройка применена. Для уже открытых страниц может понадобиться перезагрузка.' : (result.error || 'Не удалось изменить состояние расширения.');
+        draw();
+      });
+      return h('article', { className: 'ext', 'data-nodirty': '' },
+        h('div', { className: 'ext-info' },
+          h('b', { textContent: x.name || x.id }),
+          h('small', { textContent: `Версия ${x.version || '?'} · Manifest V${x.mv || '?'} · ${x.enabled ? (x.loaded ? 'Загружено' : 'Не загружено') : 'Отключено'}` }),
+          ...(x.error ? [h('small', { className: 'bad', textContent: x.error })] : [])),
+        toggle,
+        h('button', { className: 'ghost danger', type: 'button', textContent: 'Удалить', on: { click: async () => {
+          if (!confirm(`Удалить расширение «${x.name || x.id}»?`)) return;
+          const result = await window.sl.extRemove(x.id);
+          out.textContent = result.ok ? 'Расширение удалено.' : (result.error || 'Не удалось удалить расширение.');
+          draw();
+        } } }));
+    }) : [h('div', { className: 'ext-empty' },
+      h('b', { textContent: 'Расширения ещё не установлены' }),
+      h('p', { textContent: 'Добавьте расширение из магазина, скачайте CRX / ZIP или выберите распакованную папку.' }))]));
+  };
+
+  const run = async (label, action) => {
+    controls.forEach(button => { button.disabled = true; });
+    out.textContent = label;
+    try {
+      const result = await action();
+      if (result?.cancelled) { out.textContent = ''; return; }
+      out.textContent = result?.ok
+        ? `Установлено: ${result.name || 'расширение'}. Для применения на открытых страницах обновите вкладки.`
+        : (result?.error || 'Не удалось установить расширение.');
+      if (result?.ok) input.value = '';
+      await draw();
+    } catch (error) {
+      out.textContent = error?.message || 'Не удалось установить расширение.';
+    } finally { controls.forEach(button => { button.disabled = false; }); }
+  };
+
+  installBtn.addEventListener('click', () => run('Загружаю расширение по HTTPS…', () => window.sl.extInstall(input.value)));
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') installBtn.click(); });
+  fileBtn.addEventListener('click', () => run('Открываю выбор файла…', () => window.sl.extPickFile()));
+  folderBtn.addEventListener('click', () => run('Открываю выбор папки…', () => window.sl.extPickFolder()));
+  downloadBtn.addEventListener('click', () => run('Скачиваю архив расширения…', () => window.sl.extDownload(input.value)));
+
+  const installPanel = h('div', { className: 'ext-install', 'data-nodirty': '' },
+    h('div', { className: 'ext-install-title' },
+      h('b', { textContent: 'Добавить расширение' }),
+      h('span', { textContent: 'Выберите удобный способ установки' })),
+    h('div', { className: 'inline-form' }, input, installBtn),
+    h('div', { className: 'ext-actions' }, fileBtn, folderBtn, downloadBtn),
+    h('p', { className: 'note', textContent: 'Поддерживается Chrome Web Store по ссылке или ID, прямая HTTPS-загрузка CRX / ZIP, локальные файлы .crx / .zip и распакованные папки с manifest.json. Размер файла — до 150 МБ.' }));
+
   draw();
-  return section('Расширения', 'Установка из Chrome Web Store по ссылке или ID.', form, out, list,
-    h('p', { className: 'note', textContent: 'Sightline построен на Electron, который поддерживает лишь часть API расширений. Скрипты на страницах и запросы обычно работают. Кнопки на панели и всплывающие окна расширений пока недоступны. Ставьте только расширения, которым доверяете: они видят страницы, которые вы открываете.' }));
+  return section('Расширения', 'Управляйте установленными дополнениями и добавляйте новые прямо из настроек.', installPanel, out, list,
+    h('p', { className: 'note', textContent: 'Electron поддерживает не все возможности Chrome Extensions. Контент-скрипты и часть API обычно работают, но кнопки на панели и некоторые всплывающие окна могут быть недоступны. Устанавливайте только расширения, которым доверяете: они могут получать доступ к открываемым страницам.' }));
 }
 
 
@@ -381,8 +518,8 @@ function censorSection() {
 }
 
 const sections = [
-  ['Устройство', deviceSection], ['Перехват', interceptSection], ['Подключение', proxySection],
-  ['Расширения', extensionsSection], ['Загрузки', downloadsSection], ['Цензурирование', censorSection], ['Демонстрация', protectedSection], ['Правила', devSection]
+  ['Внешний вид', appearanceSection], ['Устройство', deviceSection], ['Перехват', interceptSection], ['Подключение', proxySection],
+  ['Google и Gmail', googleSection], ['Расширения', extensionsSection], ['Загрузки', downloadsSection], ['Цензурирование', censorSection], ['Демонстрация', protectedSection], ['Правила', devSection]
 ];
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');

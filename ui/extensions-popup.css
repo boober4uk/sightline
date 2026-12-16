@@ -1,0 +1,28 @@
+:root{color-scheme:dark;font:13px/1.35 "Segoe UI",system-ui,sans-serif;background:transparent;color:#f1f1f1}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+.popup{height:100%;width:100%;overflow:hidden;border:1px solid #3a3a3a;border-radius:12px;background:#202124;box-shadow:0 12px 34px #0009;padding:0 0 7px}
+.popup-head{height:43px;display:flex;align-items:center;justify-content:space-between;padding:0 10px 0 15px;color:#b8b8b8}
+.popup-head h1{font-size:13px;font-weight:600;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent}
+.close{width:26px;height:26px;border-radius:50%;font-size:21px;line-height:1;color:#999}.close:hover{background:#36373a;color:#fff}
+.items{max-height:312px;overflow:auto;scrollbar-width:thin;scrollbar-color:#555 transparent}
+.item{height:45px;display:flex;align-items:center;gap:9px;padding:0 10px 0 15px;position:relative}
+.item:hover{background:#2b2c2f}.item.has-popup{cursor:pointer}
+.item-icon{width:20px;height:20px;object-fit:contain;flex:none;border-radius:4px}
+.item-fallback{display:grid;place-items:center;width:20px;height:20px;flex:none;color:#dedede;font-size:16px}
+.item-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#f1f1f1}
+.item.disabled .item-name{color:#929292}
+.item button{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:#9da0a6;font-size:17px}
+.item button:hover{background:#3a3b3f;color:#fff}
+.pin[aria-pressed=true]{color:#e8e8e8}
+.pin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.more{font-size:19px!important;letter-spacing:1px}
+.item-menu{position:absolute;z-index:2;right:8px;top:36px;min-width:174px;padding:5px;border:1px solid #45464a;border-radius:8px;background:#292a2d;box-shadow:0 7px 22px #0009}
+.item-menu button{display:flex;width:100%;height:32px;padding:0 9px;justify-content:flex-start;font-size:12px;color:#e5e5e5}
+.item-menu button:hover{background:#3a3b3f}
+.empty{padding:14px 15px;color:#aaa;font-size:12px}
+.separator{height:1px;background:#3a3b3f;margin:3px 0 6px}
+.action{width:100%;height:36px;display:flex;align-items:center;gap:10px;padding:0 15px;text-align:left;color:#e8e8e8;font-size:13px}
+.action:hover{background:#2d2e31}
+.action-icon{width:17px;height:17px;border:1.5px solid #c5c7cb;border-radius:5px;display:grid;place-items:center;font-size:15px;line-height:14px;color:#d9dadd}
+.action-icon.sliders{border:0;font-size:20px;line-height:18px}

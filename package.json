@@ -1,6 +1,6 @@
 {
   "name": "sightline",
-  "version": "0.3.4",
+  "version": "0.4.2",
   "description": "Sightline: a browser that shows what sites actually do",
   "main": "main.js",
   "scripts": {
@@ -8,7 +8,7 @@
     "dist": "electron-builder",
     "dist:win": "electron-builder --win nsis",
     "publish:win": "electron-builder --win nsis --publish always",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "notifications:test": "node notification-test/server.js"
   },
   "devDependencies": {
