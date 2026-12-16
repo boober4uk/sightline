@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sightline — экспериментальный браузер с изолированными сессиями, управлением разрешениями и инструментами для веба.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070707">
+  <title>Sightline — браузер под вашим контролем</title>
+  <link rel="icon" href="assets/Sightline.ico">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/ambient.js"></script>
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/demos.js"></script>
+</head>
+<body class="landing-page">
+  <canvas class="ambient" id="ambient" aria-hidden="true"></canvas>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./" aria-label="Sightline, главная"><img src="assets/sightline.png" alt="" width="34" height="34"><span>Sightline<span class="brand-period">.</span></span></a>
+      <nav class="main-nav" aria-label="Основная навигация">
+        <a href="#features">Возможности</a><a href="#interface">Интерфейс</a>
+      </nav>
+      <div class="header-actions"><a class="button small primary" href="#download">Скачать</a></div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero shell">
+      <div class="hero-copy">
+        <h1>Веб.<br>Под вашим<br><span>контролем.</span></h1>
+        <p>Личные и рабочие вкладки в разных сессиях. Больше контроля над сайтами и привычный интерфейс.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/boober4uk/sightline/releases">Скачать Sightline <span aria-hidden="true">↓</span></a>
+          <a class="button secondary" href="#interface">Посмотреть интерфейс <span aria-hidden="true">↘</span></a>
+        </div>
+        <div class="platform-note">Windows · Linux из исходного кода</div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="glow"></div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+        <div class="hero-mark"><img src="assets/sightline.png" alt="" width="256" height="256"></div>
+      </div>
+    </section>
+    <div class="shell browser-showcase reveal">
+      <div class="showcase-window">
+        <div class="showcase-bar"><div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>Предпросмотр Sightline</span><span class="showcase-right">↗</span></div>
+        <a class="preview-strip" href="assets/browser-preview.webp" data-zoom data-caption="Панель браузера в предыдущей сборке"><img src="assets/toolbar-preview.webp" alt="Панель вкладок, адресная строка и кнопки браузера" width="1365" height="115"></a>
+        <div class="showcase-body">
+          <div class="star-grid" aria-hidden="true"></div>
+          <img class="showcase-logo" src="assets/sightline.png" alt="" width="256" height="256">
+          <div class="showcase-search">Введите адрес или запрос <span aria-hidden="true">↵</span></div>
+        </div>
+      </div>
+      <p class="image-caption">Предпросмотр стартового экрана.</p>
+    </div>
+    <section id="features" class="shell section">
+      <div class="section-head reveal"><h2>Браузер, который<br>подстраивается под вас.</h2><div class="feature-intro"><div class="demo-toolbar"><span>Демонстрации</span><button type="button" class="demo-toggle" id="demo-toggle" hidden aria-pressed="false">Ⅱ Пауза</button></div></div></div>
+      <div class="feature-grid">
+        <article class="feature feature-large reveal">
+          <div class="card-copy"><span class="feature-icon" aria-hidden="true">▱</span><h3>Разные задачи. Разные сессии.</h3><p>Разделяйте аккаунты и вкладки. Настраивайте название и цвет каждой сессии.</p></div>
+          <div class="demo-window session-demo" data-demo="sessions" data-phase="personal" aria-hidden="true">
+            <div class="demo-chrome session-tabs"><span class="s-tab personal"><i></i>Личная</span><span class="s-tab work"><i></i>Рабочая</span><span class="s-tab test"><i></i>Тестовая</span></div>
+            <div class="session-screen">
+              <div class="session-state personal-state">
+                <div class="mini-address"><span class="mini-site">●</span> web.telegram.org</div>
+                <div class="telegram-view"><span class="telegram-mark">➤</span><div><b>Telegram</b><small>Личный аккаунт</small></div><span class="demo-status">Вход выполнен</span></div>
+                <div class="message-lines"><i></i><i></i><i></i></div>
+                <div class="demo-caption"><span class="mini-check">✓</span> Личный вход сохранён</div>
+              </div>
+              <div class="session-state work-state">
+                <div class="mini-address"><span class="mini-site">▣</span> Новая вкладка</div>
+                <div class="empty-session"><span class="empty-tab">▱</span><b>Рабочая сессия</b><small>Telegram не открыт</small></div>
+                <div class="demo-caption"><span>○</span> Свой список вкладок</div>
+              </div>
+              <div class="session-state test-state">
+                <div class="mini-address"><span class="mini-site">●</span> web.telegram.org</div>
+                <div class="telegram-view"><span class="telegram-mark dim">➤</span><div><b>Telegram</b><small>Нет активного входа</small></div></div>
+                <div class="login-preview"><i></i><span>Войти</span></div>
+                <div class="demo-caption"><span>○</span> Отдельный вход</div>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="feature reveal">
+          <div class="card-copy"><span class="feature-icon" aria-hidden="true">⊕</span><h3>Разрешения сайтов</h3><p>Решайте, каким сайтам доступны камера, микрофон и уведомления.</p></div>
+          <div class="demo-window permission-demo" data-demo="permissions" data-phase="blocked" aria-hidden="true">
+            <div class="demo-chrome segmented"><span class="blocked-tab">Запретить</span><span class="ask-tab">Спрашивать</span><span class="allow-tab">Разрешить</span></div>
+            <div class="permission-body">
+              <div class="permission-scene blocked-scene">
+                <div class="shield-demo"><span>×</span></div>
+                <span class="request-particle particle-a">!</span><span class="request-particle particle-b">!</span><span class="request-particle particle-c">!</span>
+                <div class="permission-caption"><b>Запрос заблокирован</b><small>Уведомления не разрешены</small></div>
+              </div>
+              <div class="permission-scene ask-scene">
+                <div class="permission-prompt"><span class="prompt-icon">?</span><div><b>Уведомления</b><small>example.test запрашивает доступ</small></div><div class="prompt-actions"><span>Запретить</span><span>Разрешить</span></div></div>
+                <div class="permission-caption"><small>До решения доступ закрыт</small></div>
+              </div>
+              <div class="permission-scene allowed-scene">
+                <div class="shield-demo unlocked"><span>✓</span></div><span class="approved-request">✓</span>
+                <div class="permission-caption"><b>Разрешение выдано</b><small>Для выбранного сайта</small></div>
+              </div>
+            </div>
+          </div>
+          <p class="feature-note">Не заменяет антивирус.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-icon" aria-hidden="true">⌘</span><h3>Командная палитра</h3><p>Нажмите Ctrl+K, чтобы быстро найти команду или вкладку.</p>
+          <div class="demo-window palette-demo" data-demo="palette" data-phase="closed" aria-hidden="true">
+            <div class="demo-chrome palette-top"><span>Команды</span><span class="key-pair"><kbd>Ctrl</kbd><kbd>K</kbd></span></div>
+            <div class="palette-body">
+              <div class="palette-rest"><div class="mini-kbd"><kbd>Ctrl</kbd><span>+</span><kbd>K</kbd></div><small>Открыть палитру</small></div>
+              <div class="mini-palette"><div class="palette-search"><span>⌕</span> Команда, вкладка или адрес</div><div class="palette-list-clip"><div class="palette-list"><div><span>Новая вкладка</span><small>Ctrl+T</small></div><div><span>Закрыть вкладку</span><small>Ctrl+W</small></div><div><span>Найти на странице</span><small>Ctrl+F</small></div><div><span>Закладки</span><small></small></div><div><span>История</span><small>Ctrl+H</small></div><div><span>Расширения</span><small></small></div></div></div></div>
+            </div>
+          </div>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-icon" aria-hidden="true">◉</span><h3>Сетевые инструменты</h3><p>Просматривайте сетевые запросы и изменяйте их при тестировании.</p>
+          <div class="demo-window network-demo" data-demo="network" data-phase="send" aria-hidden="true">
+            <div class="demo-chrome"><span>Перехват</span><span class="net-state"><i></i><span class="net-state-send">Запрос</span><span class="net-state-pause">На паузе</span><span class="net-state-edited">Изменён</span><span class="net-state-forward">Отправлен</span></span></div>
+            <div class="network-body">
+              <div class="request-flow"><span>Вкладка</span><div class="flow-line"><i></i></div><span class="flow-interceptor">Перехват</span><div class="flow-line flow-after"><i></i></div><span>Сервер</span></div>
+              <div class="payload-box"><div class="payload-title"><b>POST</b> <span>/api/theme</span></div><div class="payload-code"><span>{</span> "theme": <span class="payload-old">"light"</span><span class="payload-new">"dark"</span> <span>}</span><i class="payload-cursor"></i></div><div class="payload-action"><span class="action-before">Перехватить</span><span class="action-edit">Редактирование тела</span><span class="action-continue">Продолжить запрос →</span><span class="action-done">✓ Запрос продолжен</span></div></div>
+            </div>
+          </div>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-icon" aria-hidden="true">◫</span><h3>Расширения</h3><p>Устанавливайте совместимые расширения из магазина Chrome или из файла.</p>
+          <div class="demo-window extension-demo" data-demo="extensions" data-phase="start" aria-hidden="true">
+            <div class="demo-chrome"><span>Расширения</span><span class="extension-mini-icon">▦</span></div>
+            <div class="extension-body">
+              <div class="extension-package"><span class="package-icon">Aa</span><div><b>Reader demo</b><small>reader-demo.zip</small></div><span class="package-status"><span class="ext-start">↓</span><span class="ext-down">↓</span><span class="ext-installed">✓</span><span class="ext-used">✓</span></span></div>
+              <div class="extension-progress"><div class="progress-track"><i></i></div><small class="ext-start">Установить из ZIP</small><small class="ext-down">Загрузка файла…</small><small class="ext-installed">Установлено</small><small class="ext-used">Расширение открыто</small></div>
+              <div class="extension-page"><div class="fake-text"><span>Пример текста</span><i></i><i></i></div><span class="extension-popup"><b>A+</b><small>Размер текста</small></span></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section id="interface" class="section gallery-section">
+      <div class="shell">
+        <div class="section-head reveal"><h2>Ничего лишнего.</h2><p>Компактные вкладки и плавный переход цвета страницы в панель браузера.</p></div>
+        <div class="gallery-grid">
+          <figure class="gallery-card gallery-main reveal">
+            <a class="gallery-image" href="assets/settings-preview.webp" data-zoom data-caption="Настройки и управление расширениями — сохранённый предпросмотр"><img src="assets/settings-preview.webp" alt="Настройки Sightline, раздел управления расширениями" width="1365" height="900" loading="lazy"><span class="zoom-label" aria-hidden="true">Увеличить ↗</span></a>
+            <figcaption><div><h3>Настройки и расширения</h3></div></figcaption>
+          </figure>
+          <div class="gallery-side">
+            <figure class="gallery-card reveal">
+              <a class="gallery-image tabs-image" href="assets/tabs-preview.webp" data-zoom data-caption="Компактная панель вкладок — сохранённый предпросмотр"><img src="assets/tabs-preview.webp" alt="Компактная панель вкладок Sightline" width="1280" height="130" loading="lazy"><span class="zoom-label" aria-hidden="true">↗</span></a>
+              <figcaption><div><h3>Компактные вкладки</h3></div></figcaption>
+            </figure>
+            <figure class="gallery-card reveal">
+              <a class="gallery-image" href="assets/browser-preview.webp" data-zoom data-caption="Главное окно браузера — сохранённый предпросмотр"><img src="assets/browser-preview.webp" alt="Главное окно браузера с панелью вкладок и адресной строкой" width="1365" height="800" loading="lazy"><span class="zoom-label" aria-hidden="true">↗</span></a>
+              <figcaption><div><h3>Минимальный интерфейс</h3></div></figcaption>
+            </figure>
+          </div>
+        </div>
+        <p class="image-caption">Предпросмотры предыдущих версий.</p>
+      </div>
+    </section>
+    <section id="download" class="shell download-section reveal">
+      <div class="download-content"><img src="assets/sightline.png" width="80" height="80" alt=""><h2>Попробуйте Sightline.</h2><p>Браузер в разработке · Windows и Linux</p><div class="actions"><a class="button primary" href="https://github.com/boober4uk/sightline/releases">Скачать ↓</a></div></div>
+    </section>
+  </main>
+  <footer class="shell footer">
+    <a class="brand" href="./"><img src="assets/sightline.png" alt="" width="28" height="28"> Sightline</a>
+    <a href="privacy.html">Политика конфиденциальности</a><a href="https://github.com/boober4uk/sightline">GitHub ↗</a><a href="https://github.com/boober4uk/sightline/issues">Сообщить об ошибке ↗</a>
+  </footer>
+  <dialog id="image-dialog" class="image-dialog" aria-label="Просмотр изображения">
+    <button class="dialog-close" type="button" aria-label="Закрыть изображение">×</button><img id="dialog-image" alt=""><p id="dialog-caption"></p>
+  </dialog>
+</body>
+</html>

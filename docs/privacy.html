@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Как Sightline обрабатывает данные браузера и Google-аккаунта.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070707">
+  <title>Политика конфиденциальности — Sightline</title>
+  <link rel="icon" href="assets/Sightline.ico">
+  <link rel="stylesheet" href="assets/style.css">
+  <script defer src="assets/ambient.js"></script>
+</head>
+<body class="privacy-page">
+  <canvas class="ambient" id="ambient" aria-hidden="true"></canvas>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="site-header"><div class="shell header-inner">
+    <a class="brand" href="./" aria-label="Sightline, главная"><img src="assets/sightline.png" alt="" width="34" height="34"><span>Sightline<span class="brand-period">.</span></span></a>
+    <nav aria-label="Основная навигация"><a href="privacy.html" aria-current="page">Конфиденциальность</a><a class="nav-github" href="https://github.com/boober4uk/sightline">GitHub <span aria-hidden="true">↗</span></a></nav>
+  </div></header>
+  <main id="main" class="shell policy">
+    <a class="back enter" href="./">← На главную</a>
+    <div class="policy-heading enter"><h1>Политика<br>конфиденциальности</h1><p>Дата редакции: 16 декабря 2026 г. · Sightline 0.4.2</p></div>
+    <div class="policy-layout">
+      <aside class="contents enter" aria-label="Содержание">
+        <a href="#about">О приложении</a><a href="#local">Локальные данные</a><a href="#google">Google и Gmail</a><a href="#storage">Хранение и передача</a><a href="#control">Управление данными</a><a href="#site">Сайт и сторонние сервисы</a><a href="#contact">Контакты</a>
+      </aside>
+      <article class="policy-body enter">
+        <section id="about"><h2>О приложении</h2><p>Sightline — настольный браузер с открытым исходным кодом, разрабатываемый в репозитории <a href="https://github.com/boober4uk/sightline">boober4uk/sightline</a>. Эта политика описывает обработку данных в версии 0.4.2 и на сайте проекта.</p></section>
+        <section id="local"><h2>Локальные данные браузера</h2><p>Для работы браузера на устройстве могут сохраняться cookies, данные сайтов, кэш, история, закладки, вкладки, настройки сессий, разрешений, расширений и прокси. Сетевые инструменты могут показывать данные запросов при использовании соответствующих функций. Сайтам и расширениям могут передаваться данные в рамках их работы и выданных разрешений.</p></section>
+        <section id="google"><h2>Интеграция Google в версии 0.4.2</h2><p>Подключение Google необязательно. Sightline использует OAuth 2.0 с PKCE и системный браузер для получения согласия. Пароли и cookies Google из Chrome не копируются. Список запрашиваемых разрешений:</p>
+          <ul><li><code>openid</code>, <code>email</code>, <code>profile</code> — идентификация подключённого аккаунта и отображение его адреса электронной почты.</li><li><code>gmail.readonly</code> — получение списка входящих писем, заголовков, фрагментов и текста сообщений для просмотра в почтовом интерфейсе.</li><li><code>gmail.send</code> — отправка письма по явной команде пользователя.</li></ul>
+          <p>Данные Google используются для работы этих функций. Sightline не предназначен для продажи данных Google, таргетированной рекламы, передачи данных рекламным брокерам или обучения универсальных моделей ИИ.</p>
+          <p>Использование и передача информации, полученной через Google API, должны соответствовать <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, включая требования Limited Use.</p>
+        </section>
+        <section id="storage"><h2>Хранение и передача</h2><p>В текущей реализации обращения к Gmail выполняются напрямую к Google API. Список и текст писем обрабатываются для отображения в приложении; письма не сохраняются штатной функцией Gmail на сервере разработчика. При отправке письма его содержимое и адрес получателя передаются Gmail и получателю.</p><p>Токены доступа и обновления сохраняются локально с шифрованием Electron safeStorage. Адрес аккаунта, идентификатор OAuth-клиента и выбранный профиль Chrome сохраняются в локальных настройках. Встроенной облачной синхронизации профилей нет.</p><p>Данные Google не должны передаваться третьим лицам, за исключением необходимых для предоставления явно выбранной пользователем функции, обеспечения безопасности или соблюдения применимого законодательства и условий Google.</p></section>
+        <section id="control"><h2>Управление данными и отзыв доступа</h2><p>Отключить интеграцию можно в настройках Sightline, в разделе «Google и Gmail». Приложение попытается отозвать токен Google и очистит сохранённые токены и адрес аккаунта. Дополнительно можно отозвать доступ на странице <a href="https://myaccount.google.com/connections">подключений Google-аккаунта</a>.</p><p>Локальные данные сохраняются до удаления пользователем или очистки каталога данных приложения. Удаление локального профиля не удаляет сам Google-аккаунт и письма на стороне Gmail.</p></section>
+        <section id="site"><h2>Сайт и сторонние сервисы</h2><p>Эти две страницы не содержат аналитических скриптов, рекламных трекеров, форм сбора данных или собственных cookies. Хостинг GitHub Pages может обрабатывать технические данные соединения в соответствии с <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">политикой GitHub</a>. Сторонние сайты, расширения и сервисы имеют собственные правила обработки данных.</p></section>
+        <section id="contact"><h2>Изменения и контакты</h2><p>При изменении функций и обработки данных политика должна обновляться. По вопросам конфиденциальности и удалению данных обращайтесь к разработчику через <a href="https://github.com/boober4uk/sightline/issues">репозиторий Sightline</a>. Не публикуйте токены, пароли, переписку и другие конфиденциальные сведения в открытых задачах GitHub.</p></section>
+      </article>
+    </div>
+  </main>
+  <footer class="shell footer"><a class="brand" href="./"><img src="assets/sightline.png" alt="" width="24" height="24"> Sightline</a><a href="privacy.html">Политика конфиденциальности</a><a href="https://github.com/boober4uk/sightline/issues">Связаться с разработчиком ↗</a></footer>
+</body>
+</html>
